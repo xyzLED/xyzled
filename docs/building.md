@@ -47,9 +47,10 @@ npm test             # code decoding, 3D solver, simulated captures
 npm run build        # web/dist
 ```
 
-**The controller demo** runs the firmware's own effect code, compiled to WebAssembly by `scripts/build-effects.mjs`.
-That script uses a Clang compiler packaged for npm, which it downloads on first use (about 100 MB), so no system compiler
-is needed. `npm run dev` and `npm run build` run it automatically.
+**WebAssembly:** `scripts/build-effects.mjs` compiles two pieces of C to WebAssembly: the mapper's image processing
+(`src/core/wasm/vision.c`) and, for the controller demo, the firmware's own effect code. It uses a Clang compiler
+packaged for npm, which it downloads on first use (about 100 MB), so no system compiler is needed. `npm run dev`,
+`npm test` and `npm run build` run it automatically.
 
 **Testing on a phone:** the camera and Web Bluetooth only work on secure pages (HTTPS or `http://localhost`). Pick one:
 

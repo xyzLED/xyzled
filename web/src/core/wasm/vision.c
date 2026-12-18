@@ -1,6 +1,6 @@
-// The mapper's per-frame image processing in WebAssembly: the same algorithms as src/core/vision.ts (and
-// litEnergy in capture.ts), written so the results match the TypeScript exactly. Used when the browser
-// supports WebAssembly; much faster than JavaScript on phones where Chrome's JavaScript optimizer is off.
+// The mapper's per-pixel image processing, compiled to WebAssembly and called from src/core/vision.ts and
+// capture.ts. Several times faster than JavaScript, and over 10x on phones where Chrome's JavaScript
+// optimizer is off (Android's Advanced Protection turns it off).
 // Built by web/scripts/build-effects.mjs into src/core/gen/vision.wasm.
 //
 // One frame size at a time. JS copies each RGBA frame into `frame`; the aligned background lives in `out`
@@ -109,7 +109,8 @@ static void quarter(const uint8_t *src, uint8_t *dst, int w, int h) {
         }
 }
 
-// 3-tap max along lines (see dilate3 in vision.ts)
+// 3-tap max along lines of `len` samples `stride` apart, for each of the 3 channels; r passes in each
+// direction make a (2r+1)² max filter
 static void max3(const float *a, float *b, int stride, int len, int lines, int line_stride) {
     for (int l = 0; l < lines; l++)
         for (int c = 0; c < 3; c++) {
@@ -145,6 +146,9 @@ EXPORT(bg_finish) void bg_finish(int frames, int r) {
 
 static int iabs(int v) { return v < 0 ? -v : v; }
 
+// Translation (dx, dy) minimizing a truncated absolute difference between a(x) and b(x - d), searched within
+// ±R of (cx, cy), sampling every `step` pixels. Truncation keeps the LEDs themselves (which change between
+// frames) from dominating; the small distance penalty keeps a featureless (dark) scene at zero shift.
 static void best_shift(const uint8_t *a, const uint8_t *b, int w, int h, int cx, int cy, int R, int step, double penalty, int *bx, int *by) {
     double best_cost = INFINITY;
     *bx = cx, *by = cy;
@@ -166,6 +170,7 @@ static void best_shift(const uint8_t *a, const uint8_t *b, int w, int h, int cx,
         }
 }
 
+// coarse search at quarter resolution, then refined at full resolution
 static void full_search(int max_shift, int *rx, int *ry) {
     int n = W * H;
     for (int p = 0, i = 0; p < n; p++, i += 4) fl[p] = (frame[i] + 2 * frame[i + 1] + frame[i + 2]) >> 2;
@@ -198,6 +203,8 @@ static double descend_cost(int dx, int dy, int max_shift) {
     return c;
 }
 
+// local search from the previous shift: move to the best of the 8 neighbors until none is better. A phone
+// moves only a pixel or two between frames, so this needs ~50x less work than full_search.
 static int descend(int max_shift, int px, int py, int *rx, int *ry) {
     d_step = 3, d_m = max_shift + 1;
     if (d_m >= W - d_m || d_m >= H - d_m) return 0;
@@ -232,7 +239,8 @@ EXPORT(shifted) void shifted(int dx, int dy) {
     }
 }
 
-// align the frame to the background (see MovingBackground.align); result[0..1] = shift, `out` = aligned background
+// align the frame to the background: a local search from the previous shift when `tracked`, a full search
+// otherwise or when the local one strays; result[0..1] = shift, `out` = aligned background
 EXPORT(align) void align(int max_shift, int tracked, int pdx, int pdy) {
     int sx = 0, sy = 0, ok = tracked && descend(max_shift, pdx, pdy, &sx, &sy);
     if (!ok || iabs(sx - pdx) > 12 || iabs(sy - pdy) > 12) full_search(max_shift, &sx, &sy);
@@ -262,7 +270,10 @@ static void cell_levels(int cell, double pct, int *gw_out, int *gh_out) {
 
 static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-// per-pixel LED signal into `val` (see ledSignal in vision.ts); use_bg: subtract `out`
+// Per-pixel LED signal into `val`: max channel of (frame - background, if use_bg), minus the local level of
+// that, zeroed below threshold. The local level (a low percentile over 32 px cells, interpolated) removes broad
+// brightening that isn't an LED: the LEDs lighting up the tree and walls around them, and the camera
+// re-exposing when they switch on.
 EXPORT(led_signal) void led_signal(double threshold, int use_bg) {
     int n = W * H;
     if (use_bg)
@@ -301,7 +312,8 @@ EXPORT(led_signal) void led_signal(double threshold, int use_bg) {
     }
 }
 
-// connected components of `val` (see detectBlobs); returns the blob count, blobs in `blobs`
+// connected components of `val` with an area in [min_area, max_area]; returns the blob count (-1 when they
+// don't fit), blobs in `blobs` as weighted centroid x, y, area, peak
 EXPORT(detect_blobs) int detect_blobs(double threshold, int min_area, int max_area) {
     int n = W * H, count = 0;
     memset(visited, 0, n);
@@ -357,7 +369,9 @@ static double select_kth(double *a, int n, int k) {
 
 static double sq(double v) { return v * v; }
 
-// mean background-subtracted RGB around each of the n points in `pts` (see measureColors); into `colors`
+// Mean background-subtracted RGB in a disc around each of the n points in `pts` (x, y, radius), into `colors`.
+// With a background, the light the LEDs throw on their surroundings (the 25th percentile of a ring around the
+// disc) is subtracted.
 EXPORT(measure) void measure(int n, int use_bg) {
     static double rv[3][16384];
     for (int i = 0; i < n; i++) {
@@ -416,7 +430,7 @@ EXPORT(measure) void measure(int n, int use_bg) {
     }
 }
 
-// sum of above-threshold brightness over a 2-px grid (see litEnergy in capture.ts)
+// sum of above-threshold brightness (max channel, minus the background's if use_bg) over a 2-px grid
 EXPORT(lit_energy) double lit_energy(double thr, int use_bg) {
     double e = 0;
     for (int y = 0; y < H; y += 2)
