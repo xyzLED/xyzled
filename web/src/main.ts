@@ -52,6 +52,30 @@ const store = {
   },
 };
 
+// Captured views are kept in local storage, so a reload (or the browser dropping the page in the background)
+// doesn't lose a scan. Loaded sessions are kept the same way, with their solve options.
+function saveViews() {
+  try {
+    if (!state.views.length) localStorage.removeItem('xyzled.views');
+    else
+      localStorage.setItem(
+        'xyzled.views',
+        JSON.stringify({ views: state.views, pitchM: state.sessionPitchM, stringType: state.sessionStringType }),
+      );
+    $('views-note').textContent = 'Views are kept on this phone until you clear them, also after reloading the page.';
+  } catch {
+    // storage full (a very long scan) or unavailable (private browsing)
+    $('views-note').textContent = "These views can't be kept on this phone and would be lost on reload: use Map → … → Save.";
+  }
+}
+function restoreViews() {
+  const saved = store.get<{ views: CapturedView[]; pitchM: number | null; stringType: StringType } | null>('views', null);
+  if (!saved?.views?.length) return;
+  state.views = saved.views;
+  state.sessionPitchM = saved.pitchM ?? null;
+  state.sessionStringType = saved.stringType ?? 'fairy';
+}
+
 // ------------------------------------------------------------------ tabs
 document.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) =>
   b.addEventListener('click', () => showTab(b.dataset.tab!)),
@@ -407,6 +431,7 @@ async function captureOne(): Promise<boolean> {
       },
     );
     state.views.push(view);
+    saveViews();
     state.lastDebug = debug;
     {
       const cam = state.cam as CameraSource;
@@ -551,6 +576,7 @@ function renderCoverage() {
   ]
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`)
     .join('');
+  $<HTMLButtonElement>('btn-clear-views').disabled = !state.views.length;
   $('views-list').innerHTML = state.views
     .map(
       (v, i) =>
@@ -560,6 +586,7 @@ function renderCoverage() {
   document.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) =>
     b.addEventListener('click', () => {
       state.views.splice(Number(b.dataset.del), 1);
+      saveViews();
       renderCoverage();
     }),
   );
@@ -773,6 +800,7 @@ $<HTMLInputElement>('load-session').addEventListener('change', async (e) => {
     store.set('linkLengthM', data.options?.linkLengthM ?? null);
     state.sessionPitchM = data.options?.pitchM ?? null;
     state.sessionStringType = data.options?.stringType ?? 'fairy';
+    saveViews();
     renderCoverage();
     $('solve-status').textContent = `Loaded ${state.views.length} views. Press Solve 3D.`;
     $('sheet-more').hidden = true;
@@ -780,13 +808,18 @@ $<HTMLInputElement>('load-session').addEventListener('change', async (e) => {
     $('solve-status').textContent = (err as Error).message;
   }
 });
-$('btn-clear').addEventListener('click', () => {
+function clearViews() {
   if (state.views.length && !confirm(`Delete all ${state.views.length} captured views?`)) return;
   state.views = [];
+  state.sessionPitchM = null;
+  state.sessionStringType = 'fairy';
   state.lastDebug = null;
   state.cam?.resetExposure?.().catch(() => {});
+  saveViews();
   renderCoverage();
-});
+}
+$('btn-clear').addEventListener('click', clearViews);
+$('btn-clear-views').addEventListener('click', clearViews);
 
 // ------------------------------------------------------------------ init
 if (!('bluetooth' in navigator)) {
@@ -794,6 +827,7 @@ if (!('bluetooth' in navigator)) {
   $('conn-warning').classList.remove('hidden');
   $<HTMLButtonElement>('btn-connect').disabled = true;
 }
+restoreViews();
 openConnect();
 renderCoverage();
 updateButtons();
