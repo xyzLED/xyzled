@@ -437,8 +437,26 @@ async function captureOne(): Promise<boolean> {
   }
 }
 
-$('btn-capture').addEventListener('click', () => captureOne());
+/**
+ * On phones, capturing switches to fullscreen with the screen locked to portrait, so turning the phone doesn't
+ * rotate the page (browsers allow the lock only in fullscreen). It needs a tap, and uses up the tap's permission,
+ * so it happens on the capture buttons rather than on Connect, whose Bluetooth device picker needs that permission.
+ * Leaving fullscreen (back gesture) is respected until the next capture tap.
+ */
+function fullscreenPortrait() {
+  const el = document.documentElement;
+  if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('portrait'))
+    .catch(() => undefined); // not allowed here: carry on as before
+}
+
+$('btn-capture').addEventListener('click', () => {
+  fullscreenPortrait();
+  void captureOne();
+});
 $('btn-auto').addEventListener('click', async () => {
+  fullscreenPortrait();
   state.auto = !state.auto;
   updateButtons();
   while (state.auto) {

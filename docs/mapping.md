@@ -25,6 +25,8 @@ camera was for each view and where each LED is in 3D. Everything runs on the pho
 - The **bar under the shutter** shows how many LEDs have been seen 3 or more times (green) or twice (orange). Tap it for
   a map of where you've been and which LEDs still need views.
 - **Auto** keeps capturing with a short pause between views, so you only have to move.
+- On a phone, the first capture switches the mapper to fullscreen and keeps it in portrait, so turning the phone
+  doesn't rotate the page. The back gesture leaves fullscreen.
 - For a tree against a wall or an object you can't walk around, cover as wide an angle as you can, and take views from
   close up and from further back.
 
