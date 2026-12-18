@@ -2,6 +2,7 @@
 #   push to main       build everything and publish the website on GitHub Pages
 #   push another branch  publish a preview of the website at <site>/preview/<branch>/, whose installer installs
 #                      that branch's firmware (pointing at the preview's mapper); deleting the branch removes it
+#                      (every publish also removes previews of branches that are gone)
 #   push a tag v*      publish a release with the firmware files (the tag must match FW_VERSION in
 #                      firmware/main/config.h, e.g. v0.3.0), then rerun on main so the website installs it
 #   pull request       build only (from forks; branches in this repository are built by their pushes)
@@ -186,9 +187,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+      # removes the previews of every deleted branch, not just this one: when several branches are deleted at
+      # once, GitHub keeps only one of the waiting runs
       - env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.ref }}
-        run: |
-          dir=preview/$(echo "$BRANCH" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9._-]/-/g')
-          scripts/publish-pages.sh "$dir" '' "Remove the preview of $BRANCH"
+        run: scripts/publish-pages.sh '' '' "Remove the previews of deleted branches"
