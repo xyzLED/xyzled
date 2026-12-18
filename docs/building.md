@@ -70,13 +70,17 @@ default; turn it on under the camera settings. Without an address it sends to th
 - **Every push to `main`** publishes the website on GitHub Pages. The site's installer always installs the latest
   release; its files are copied from the release onto the site, because browsers can't download release files from
   another page. Until the first release exists, it installs the firmware built from `main`.
-- **Pushing a tag** such as `v0.3.0` creates a release with each chip's files, then
-  rebuilds the website so its installer installs that release. The tag has to match `FW_VERSION`
-  in `firmware/main/config.h`, so bump that first:
+- **Every push to another branch** publishes a preview of the website at `<site>/preview/<branch>/`, for example
+  `https://xyzled.github.io/xyzled/preview/fix-capture-speed/` for the branch `fix/capture-speed`. The preview's
+  installer installs that branch's firmware, which points the controller at the preview's mapper. Deleting the branch
+  removes its preview.
+- **Pushing a tag** such as `v0.3.0` creates a release with each chip's files, then rebuilds the website so its
+  installer installs that release. The tag has to match `FW_VERSION` in `firmware/main/config.h`, so bump that first:
 
   ```sh
   git tag v0.3.0 && git push origin v0.3.0
   ```
-- **Pull requests** build everything but publish nothing.
+- **Pull requests from forks** build everything but publish nothing.
 
-GitHub Pages has to be enabled once under the repository's **Settings → Pages → Source: GitHub Actions**.
+The site is kept in the `gh-pages` branch, which the workflow rewrites on every publish. GitHub Pages has to serve it:
+**Settings → Pages → Source: Deploy from a branch**, branch `gh-pages`, folder `/ (root)`.

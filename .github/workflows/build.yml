@@ -1,29 +1,38 @@
 # Builds the firmware for each chip and the website (home page, controller demo, mapper app, browser installer).
-#   push to main     build everything and publish the website on GitHub Pages
-#   push a tag v*    publish a release with the firmware files (the tag must match FW_VERSION in
-#                    firmware/main/config.h, e.g. v0.3.0), then rerun on main so the website installs it
-#   pull request     build only
-# The browser installer on the website installs the latest release: its files are copied from the release onto the
-# site, because browsers can't download release files directly from another page (GitHub doesn't allow it).
-# Until the first release exists, the installer uses the firmware built from main.
+#   push to main       build everything and publish the website on GitHub Pages
+#   push another branch  publish a preview of the website at <site>/preview/<branch>/, whose installer installs
+#                      that branch's firmware (pointing at the preview's mapper); deleting the branch removes it
+#   push a tag v*      publish a release with the firmware files (the tag must match FW_VERSION in
+#                      firmware/main/config.h, e.g. v0.3.0), then rerun on main so the website installs it
+#   pull request       build only (from forks; branches in this repository are built by their pushes)
+# The main site's installer installs the latest release: its files are copied from the release onto the site,
+# because browsers can't download release files directly from another page (GitHub doesn't allow it). Until the
+# first release exists, it uses the firmware built from main.
+#
+# The site lives in the gh-pages branch (Settings -> Pages -> Deploy from a branch: gh-pages, / (root)): main at the
+# root, previews under preview/. Each publish replaces the branch with a single commit, so it doesn't grow.
 name: Build
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  delete:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   firmware:
+    if: >-
+      github.event_name != 'delete' && github.ref != 'refs/heads/gh-pages'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,9 +41,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Default mapper address
+        # this repository's site; a branch's firmware points at that branch's preview
         run: |
           owner='${{ github.repository_owner }}'
-          echo "https://${owner,,}.github.io/${{ github.event.repository.name }}/mapper/" > firmware/main/mapper_url.txt
+          site="https://${owner,,}.github.io/${{ github.event.repository.name }}"
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF_NAME" != main ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            slug=$(echo "$GITHUB_REF_NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9._-]/-/g')
+            site="$site/preview/$slug"
+          fi
+          echo "$site/mapper/" > firmware/main/mapper_url.txt
           cat firmware/main/mapper_url.txt
       - uses: espressif/esp-idf-ci-action@v1
         with:
@@ -111,23 +126,14 @@ jobs:
         run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   pages:
-    # the site is only deployed from main: GitHub Pages ignored a deployment made from a tag
     needs: package
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref_type == 'branch' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pages: write
-      id-token: write
+      contents: write # to push the gh-pages branch
     concurrency:
-      group: pages
+      group: gh-pages
       cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -136,25 +142,53 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+        working-directory: web
       - run: npm test
+        working-directory: web
       - run: npm run build
+        working-directory: web
       - name: Installer files from the latest release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release download --repo "$GITHUB_REPOSITORY" --dir dist/install --pattern 'xyzled-*.bin' --pattern 'manifest.json'; then
+          if gh release download --repo "$GITHUB_REPOSITORY" --dir web/dist/install --pattern 'xyzled-*.bin' --pattern 'manifest.json'; then
             echo "Installer: release $(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
           else
             echo "No release yet: the installer uses this build's firmware"
-            rm -rf dist/install
+            rm -rf web/dist/install
           fi
       - if: hashFiles('web/dist/install/manifest.json') == ''
         uses: actions/download-artifact@v4
         with:
           name: release-files
           path: web/dist/install
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then dir=.; else
+            dir=preview/$(echo "$GITHUB_REF_NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9._-]/-/g')
+            rm -f web/dist/install/*-full.bin # not used by the installer
+          fi
+          scripts/publish-pages.sh "$dir" web/dist "Publish $GITHUB_REF_NAME (${GITHUB_SHA::7})"
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          [ "$dir" = . ] || url="$url$dir/"
+          echo "Published at $url (GitHub Pages updates about a minute later)" >> "$GITHUB_STEP_SUMMARY"
+
+  remove-preview:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          dir=preview/$(echo "$BRANCH" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9._-]/-/g')
+          scripts/publish-pages.sh "$dir" '' "Remove the preview of $BRANCH"
