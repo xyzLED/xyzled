@@ -197,7 +197,11 @@ export async function captureView(
   const dts = lit.fr.slice(1).map((f, i) => f.t - lit.fr[i].t);
   const frameInterval = dts.length ? median(dts) : 33;
   const latency = firstLit >= 0 ? lit.fr[firstLit].t - lit.ack : NaN;
-  if (isFinite(latency) && eFinal > 0) {
+  // Not right after an exposure change: the camera is still settling into it, so the picture keeps brightening
+  // after the LEDs are on and the latency comes out several times too long (every later step waits that long).
+  // Then the last measurement is kept, or a safe 200 ms on the first view.
+  if (exposure?.changed) settle = Math.max(s.settleMs, measuredLatencyMs || 200);
+  else if (isFinite(latency) && eFinal > 0) {
     measuredLatencyMs = Math.min(600, latency + frameInterval);
     settle = Math.max(s.settleMs, measuredLatencyMs);
   }
