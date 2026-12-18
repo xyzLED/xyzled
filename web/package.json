@@ -1,0 +1,26 @@
+{
+  "name": "xyzled-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "effects": "node scripts/build-effects.mjs",
+    "dev": "node scripts/build-effects.mjs && vite --host",
+    "build": "node scripts/build-effects.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "node scripts/build-effects.mjs && tsc --noEmit",
+    "build:single": "tsc --noEmit && vite build --mode single"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "@types/web-bluetooth": "^0.0.20",
+    "@yowasp/clang": "^22.0.0-git20695-13",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

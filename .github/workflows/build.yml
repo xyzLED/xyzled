@@ -1,0 +1,157 @@
+# Builds the firmware for each chip and the website (home page, controller demo, mapper app, browser installer).
+#   push to main     build everything and publish the website on GitHub Pages
+#   push a tag v*    also publish a release with the firmware files (the tag must match FW_VERSION in
+#                    firmware/main/config.h, e.g. v0.3.0)
+#   pull request     build only
+# The browser installer on the website installs the latest release: its files are copied from the release onto the
+# site, because browsers can't download release files directly from another page (GitHub doesn't allow it).
+# Until the first release exists, the installer uses the firmware built from main.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32, esp32s3, esp32c3, esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Default mapper address
+        run: |
+          owner='${{ github.repository_owner }}'
+          echo "https://${owner,,}.github.io/${{ github.event.repository.name }}/mapper/" > firmware/main/mapper_url.txt
+          cat firmware/main/mapper_url.txt
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: ${{ matrix.target }}
+          path: firmware
+          command: idf.py build && idf.py merge-bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.target }}
+          path: |
+            firmware/build/flash_args
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
+            firmware/build/ota_data_initial.bin
+            firmware/build/xyzled.bin
+            firmware/build/merged-binary.bin
+          if-no-files-found: error
+
+  package:
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: firmware-builds
+      - run: node web/scripts/write-manifest.mjs firmware-builds release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the firmware version
+        run: |
+          version=$(sed -n 's/.*FW_VERSION "\(.*\)".*/\1/p' firmware/main/config.h)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match FW_VERSION \"$version\" in firmware/main/config.h"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Install from the website with a USB cable, or update a running controller over Wi-Fi on its **System** page
+          with the `xyzled-<chip>.bin` file for your chip.
+
+          | File | What it is |
+          |---|---|
+          | `xyzled-<chip>.bin` | The firmware, for updates over Wi-Fi |
+          | `xyzled-<chip>-full.bin` | Complete image to flash at offset `0x0` with esptool or another flasher (erases settings) |
+          | `xyzled-<chip>-*.bin` | Bootloader, partition table and OTA data, used by the browser installer |
+          | `manifest.json` | The browser installer's manifest |
+          NOTES
+          gh release create "$GITHUB_REF_NAME" release/* --title "xyzLED ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
+
+  pages:
+    needs: [package, release]
+    # run when the release job succeeded or was skipped (pushes to main)
+    if: >-
+      always() && needs.package.result == 'success' && needs.release.result != 'failure' && needs.release.result != 'cancelled'
+      && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Installer files from the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download --repo "$GITHUB_REPOSITORY" --dir dist/install --pattern 'xyzled-*.bin' --pattern 'manifest.json'; then
+            echo "Installer: release $(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          else
+            echo "No release yet: the installer uses this build's firmware"
+            rm -rf dist/install
+          fi
+      - if: hashFiles('web/dist/install/manifest.json') == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: web/dist/install
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
