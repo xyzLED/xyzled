@@ -107,7 +107,8 @@ function alignRotation(A: Vec3[], B: Vec3[]): number[] {
 describe('up direction without gravity data', () => {
   // the phone held upright, sideways either way, or (rarely) upside down: a roll about the camera's axis
   const roll = (deg: number) => {
-    const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+    const a = (deg * Math.PI) / 180, exact = deg % 90 === 0;
+    const c = exact ? Math.round(Math.cos(a)) : Math.cos(a), s = exact ? Math.round(Math.sin(a)) : Math.sin(a);
     return [c, -s, 0, s, c, 0, 0, 0, 1];
   };
   // per view, in order around the object: sideways stretches add up rather than cancel, as in a real scan
@@ -115,6 +116,7 @@ describe('up direction without gravity data', () => {
     ['all upright', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
     ['upright, then sideways for half the way around', [90, 90, 90, 90, 90, 90, 0, 0, 0, 0, 0, 0]],
     ['mostly sideways, both ways', [90, 90, 90, 90, -90, -90, -90, 90, 90, 0, 0, 0]],
+    ['one photo held at an angle', [35, 90, 90, 90, 0, 0, 0, 0, 0, 0, 0, 0]],
   ] as const)
     it(`levels the map: ${name}`, () => {
       const { pos, normals } = makeScene('tree', 400);
@@ -143,7 +145,7 @@ describe('up direction without gravity data', () => {
       const upInTruth = mat3Vec(R, [0, 0, 1]);
       const tiltDeg = (Math.acos(Math.min(1, upInTruth[2])) * 180) / Math.PI;
       console.log(`${name}: map tilted ${tiltDeg.toFixed(1)}°`);
-      expect(tiltDeg).toBeLessThan(10);
+      expect(tiltDeg).toBeLessThan(2);
     }, 60000);
 });
 

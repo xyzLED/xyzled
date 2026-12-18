@@ -1,6 +1,6 @@
 // Incremental structure-from-motion with known correspondences (LED IDs),
 // followed by metric scaling, gravity alignment and chain interpolation.
-import { Vec3, I3, mat3T, mat3Vec, mat3Mul, sub3, add3, scale3, normalize3, cross3, dot3, norm3, rng, median, percentile } from './linalg';
+import { Vec3, I3, mat3T, mat3Vec, mat3Mul, sub3, add3, scale3, normalize3, cross3, dot3, norm3, rng, median, percentile, symEig } from './linalg';
 import {
   Intrinsics, Pose, normalizePoint, essentialRansac, recoverPose, triangulate, depth, triangulationAngle,
   cameraCenter, pnpRansac, project,
@@ -37,6 +37,12 @@ export function solve(views: CapturedView[], opt: SolveOptions, onLog?: (s: stri
  * choice from every view (each view's candidate closest to it), tried from every candidate as a start. Without
  * any gravity data, "up" and "down" fit equally well, so the one where more photos were upright than upside down
  * wins.
+ *
+ * That estimate is then refined using only what doesn't depend on where the camera was aimed: in a photo taken
+ * upright, the picture's left-right axis is level; taken sideways, its top-bottom axis is. (The picture's up
+ * itself tips toward the object when the camera looks down at it, which tilts an average unless the photos are
+ * spread evenly all around.) Up is the direction most perpendicular to those level axes, with photos that
+ * disagree by more than ~10° (held at an angle) counting less and less.
  */
 export function estimateUp(views: { R: number[]; upCam: Vec3 | null }[]): { up: Vec3; sideways: number; missing: number } {
   const inPicture: Vec3[] = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0]]; // upright, sideways, sideways, upside down
@@ -64,7 +70,44 @@ export function estimateUp(views: { R: number[]; upCam: Vec3 | null }[]): { up: 
     }
   }
   const sideways = picks.filter((k, vi) => !views[vi].upCam && (k === 1 || k === 2)).length;
+  if (missing) up = levelAxes(views, up);
   return { up, sideways, missing };
+}
+
+/** Refine `up` from the level axes of the pictures (see estimateUp). */
+function levelAxes(views: { R: number[]; upCam: Vec3 | null }[], start: Vec3): Vec3 {
+  // per view: the axes that are level (two for a view with gravity, one of two otherwise)
+  const options = views.map((v) => {
+    const Rt = mat3T(v.R);
+    if (v.upCam) {
+      const g = normalize3(mat3Vec(Rt, v.upCam));
+      const a = normalize3(cross3(g, Math.abs(g[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      return { fixed: [a, cross3(g, a)], either: [] as Vec3[] };
+    }
+    return { fixed: [] as Vec3[], either: [mat3Vec(Rt, [1, 0, 0]), mat3Vec(Rt, [0, 1, 0])] }; // upright, sideways
+  });
+  const sigma = Math.sin((10 * Math.PI) / 180);
+  let up = start;
+  for (let it = 0; it < 15; it++) {
+    const M = new Array(9).fill(0);
+    const add = (h: Vec3) => {
+      const r = dot3(up, h) / sigma, w = 1 / (1 + r * r);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i * 3 + j] += w * h[i] * h[j];
+    };
+    for (const o of options) {
+      o.fixed.forEach(add);
+      if (o.either.length) add(o.either.reduce((b, h) => (Math.abs(dot3(up, h)) < Math.abs(dot3(up, b)) ? h : b)));
+    }
+    const { values, vectors } = symEig(M, 3);
+    const k = values.indexOf(Math.min(...values));
+    let next: Vec3 = normalize3([vectors[k], vectors[3 + k], vectors[6 + k]]);
+    if (dot3(next, up) < 0) next = scale3(next, -1);
+    const moved = norm3(sub3(next, up));
+    up = next;
+    if (moved < 1e-6) break;
+  }
+  // keep the coarse estimate if the refinement wandered off (too few views to pin it down)
+  return dot3(up, start) > Math.cos((30 * Math.PI) / 180) ? up : start;
 }
 
 function solveOnce(views: CapturedView[], opt: SolveOptions, onLog?: (s: string) => void): SolveResult {
