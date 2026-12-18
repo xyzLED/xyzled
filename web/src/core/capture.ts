@@ -3,7 +3,7 @@ import { CodeBook, decodeBlob, packFrame } from './coding';
 import { detectBlobs, detectLeds, MovingBackground, measureColors, nearestNeighborDist, trackPoints, classify, Frame } from './vision';
 import type { LedLink, FrameSource, MotionSource, CapturedView, Observation } from './types';
 import { median } from './linalg';
-import { visionEngine } from './visionWasm';
+import { vision } from './visionWasm';
 
 export interface CaptureSettings {
   threshold: number; // detection threshold (0-255, background subtracted)
@@ -83,20 +83,11 @@ export interface CaptureDiag {
 // capture and reused as a floor for the settle time.
 let measuredLatencyMs = 0;
 
-/** Sum of above-threshold brightness over a subsampled frame (vs background, if given). */
+/** Sum of above-threshold brightness over a subsampled frame (vs background, if given: null or MovingBackground's). */
 export function litEnergy(f: Frame, bg: Float32Array | null, thr: number): number {
-  const eng = visionEngine();
-  if (eng?.covers(f, bg)) return eng.ex.lit_energy(thr, bg ? 1 : 0);
-  const { width: w, height: h, data } = f;
-  let e = 0;
-  for (let y = 0; y < h; y += 2)
-    for (let x = 0; x < w; x += 2) {
-      const p = y * w + x, i = p * 4;
-      let m = Math.max(data[i], data[i + 1], data[i + 2]);
-      if (bg) m -= Math.max(bg[p * 3], bg[p * 3 + 1], bg[p * 3 + 2]);
-      if (m > thr) e += m - thr;
-    }
-  return e;
+  const e = vision();
+  e.use(f, bg);
+  return e.ex.lit_energy(thr, bg ? 1 : 0);
 }
 
 /** Upload code frames + RGB palette to the controller. */

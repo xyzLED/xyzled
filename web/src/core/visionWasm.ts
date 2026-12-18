@@ -1,6 +1,5 @@
-// WebAssembly engine for the per-frame image processing (src/core/wasm/vision.c). vision.ts uses it when it has
-// been loaded with loadVisionWasm(); otherwise (or for inputs it doesn't cover) the TypeScript code runs, which
-// gives the same results.
+// The WebAssembly engine for the per-frame image processing (src/core/wasm/vision.c), used by vision.ts.
+// loadVisionWasm() has to have finished before any image processing runs.
 import type { Frame } from './vision';
 
 interface Exports {
@@ -36,12 +35,12 @@ export class VisionEngine {
   constructor(readonly ex: Exports) {}
 
   /** Make room for frames of w×h. Re-initializing discards the background. */
-  size(w: number, h: number): boolean {
-    if (w === this.w && h === this.h) return true;
+  size(w: number, h: number) {
+    if (w === this.w && h === this.h) return;
     const t = this.ex.init(w, h, MAX_POINTS);
     if (!t) {
       this.w = this.h = 0;
-      return false;
+      throw new Error(`Not enough memory for ${w}×${h} images`);
     }
     const b = this.ex.memory.buffer, L = new Int32Array(b, t, 9);
     this.w = w;
@@ -56,48 +55,36 @@ export class VisionEngine {
     this.colors = new Float32Array(b, L[5], this.ptsCap * 3);
     this.result = new Float64Array(b, L[6], 4);
     this.lastData = null;
-    return true;
   }
 
   /** Put the frame into wasm memory (skipped when it's already there). */
-  load(f: Frame): boolean {
-    if (!this.size(f.width, f.height)) return false;
+  load(f: Frame) {
+    this.size(f.width, f.height);
     if (this.lastData !== f.data) {
       this.frame.set(f.data);
       this.lastData = f.data;
     }
-    return true;
   }
 
-  /** Whether `bg` is usable here: none, or the aligned background this engine holds. */
-  covers(f: Frame, bg: Float32Array | null): boolean {
-    return (bg === null || bg === this.out) && this.load(f);
+  /** Load the frame for processing against `bg`: none, or the background this engine holds. */
+  use(f: Frame, bg: Float32Array | null) {
+    if (bg !== null && bg !== this.out) throw new Error('The background must come from MovingBackground');
+    this.load(f);
   }
 }
 
 let engine: VisionEngine | null = null;
 
-/** The loaded engine, or null when the TypeScript code is in use. */
-export function visionEngine(): VisionEngine | null {
+/** The engine; throws if loadVisionWasm() hasn't finished. */
+export function vision(): VisionEngine {
+  if (!engine) throw new Error('Image processing is still loading');
   return engine;
 }
 
-/** Load the engine from the wasm file's bytes or URL. Returns false (and keeps TypeScript) if that fails. */
-export async function loadVisionWasm(src: BufferSource | string): Promise<boolean> {
-  try {
-    if (typeof WebAssembly === 'undefined') return false;
-    const bytes = typeof src === 'string' ? await (await fetch(src)).arrayBuffer() : src;
-    const { instance } = await WebAssembly.instantiate(bytes, {});
-    engine = new VisionEngine(instance.exports as unknown as Exports);
-    return true;
-  } catch (e) {
-    console.warn('vision.wasm unavailable, using JavaScript', e);
-    engine = null;
-    return false;
-  }
-}
-
-/** Switch back to the TypeScript code (for comparisons). */
-export function unloadVisionWasm() {
-  engine = null;
+/** Load the engine from the wasm file's bytes or URL. */
+export async function loadVisionWasm(src: BufferSource | string) {
+  if (typeof WebAssembly === 'undefined') throw new Error('This browser has no WebAssembly, which the mapper needs');
+  const bytes = typeof src === 'string' ? await (await fetch(src)).arrayBuffer() : src;
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  engine = new VisionEngine(instance.exports as unknown as Exports);
 }
