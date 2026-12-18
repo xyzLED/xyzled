@@ -70,7 +70,8 @@ default; turn it on under the camera settings. Without an address it sends to th
 - **Every push to `main`** publishes the website on GitHub Pages. The site's installer always installs the latest
   release; its files are copied from the release onto the site, because browsers can't download release files from
   another page. Until the first release exists, it installs the firmware built from `main`.
-- **Pushing a tag** such as `v0.3.0` also creates a release with each chip's files. The tag has to match `FW_VERSION`
+- **Pushing a tag** such as `v0.3.0` creates a release with each chip's files, then
+  rebuilds the website so its installer installs that release. The tag has to match `FW_VERSION`
   in `firmware/main/config.h`, so bump that first:
 
   ```sh

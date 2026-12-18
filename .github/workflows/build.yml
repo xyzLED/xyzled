@@ -1,7 +1,7 @@
 # Builds the firmware for each chip and the website (home page, controller demo, mapper app, browser installer).
 #   push to main     build everything and publish the website on GitHub Pages
-#   push a tag v*    also publish a release with the firmware files (the tag must match FW_VERSION in
-#                    firmware/main/config.h, e.g. v0.3.0)
+#   push a tag v*    publish a release with the firmware files (the tag must match FW_VERSION in
+#                    firmware/main/config.h, e.g. v0.3.0), then rerun on main so the website installs it
 #   pull request     build only
 # The browser installer on the website installs the latest release: its files are copied from the release onto the
 # site, because browsers can't download release files directly from another page (GitHub doesn't allow it).
@@ -75,6 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write # to start the website update
     steps:
       - uses: actions/checkout@v4
       - name: Check the tag matches the firmware version
@@ -104,13 +105,15 @@ jobs:
           | `manifest.json` | The browser installer's manifest |
           NOTES
           gh release create "$GITHUB_REF_NAME" release/* --title "xyzLED ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
+      - name: Update the website's installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   pages:
-    needs: [package, release]
-    # run when the release job succeeded or was skipped (pushes to main)
-    if: >-
-      always() && needs.package.result == 'success' && needs.release.result != 'failure' && needs.release.result != 'cancelled'
-      && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # the site is only deployed from main: GitHub Pages ignored a deployment made from a tag
+    needs: package
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
