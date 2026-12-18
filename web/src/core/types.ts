@@ -92,7 +92,19 @@ export interface CapturedView {
   height: number;
   upCam: Vec3 | null;
   obs: Observation[];
-  stats: { blobs: number; decoded: number; corrected: number; trackRate: number; durationMs: number };
+  stats: {
+    blobs: number;
+    decoded: number;
+    corrected: number;
+    /** lowest share of the lights found in the reference frame that were found again in a later frame */
+    trackRate: number;
+    /** how far the picture moved from the reference frame during the capture, at most (pixels); missing in
+     * views captured before it was recorded */
+    motionPx?: number;
+    /** the phone moved too much for the LEDs to be followed reliably (see captureView) */
+    tooMuchMotion?: boolean;
+    durationMs: number;
+  };
 }
 
 export type StringType = 'fairy' | 'strip' | 'unknown';
