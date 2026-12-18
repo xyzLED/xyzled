@@ -101,6 +101,8 @@ export interface CapturedView {
     /** how far the picture moved from the reference frame during the capture, at most (pixels); missing in
      * views captured before it was recorded */
     motionPx?: number;
+    /** the phone moved too much for the LEDs to be followed reliably (see captureView) */
+    tooMuchMotion?: boolean;
     durationMs: number;
   };
 }

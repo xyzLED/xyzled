@@ -423,9 +423,10 @@ async function captureOne(): Promise<boolean> {
     if (lastFrame) drawOverlay(lastFrame, debug);
     const s = view.stats;
     const warn: string[] = [];
-    if (s.decoded < 0.5 * s.blobs) warn.push('Many LEDs were not identified: lower the brightness or the exposure.');
-    // the LEDs are followed through the capture, so a slow drift is fine; this much starts to lose them
-    if ((s.motionPx ?? 0) > 40) warn.push(`The phone moved ${s.motionPx} px during the capture: hold steadier.`);
+    // the LEDs are followed through the capture, so a slow drift is fine; more loses them (and then few are
+    // identified, which isn't a brightness problem)
+    if (s.tooMuchMotion) warn.push('The phone moved too much during the capture: hold steadier and capture this view again.');
+    else if (s.decoded < 0.5 * s.blobs) warn.push('Many LEDs were not identified: lower the brightness or the exposure.');
     setProgress(`View ${state.views.length}: identified ${s.decoded} of ${s.blobs} LEDs in ${(s.durationMs / 1000).toFixed(1)} s. ` + (warn.join(' ') || 'Move to the next position.'), 1);
     renderCoverage();
     return true;

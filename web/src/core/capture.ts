@@ -204,7 +204,12 @@ export async function captureView(
   diagFrames.push({ name: 'reference', frame: ref });
   const upCam = motion?.upInCamera() ?? null;
   const refShift = [0, 0];
+  // whether an alignment ended at the edge of its search range (MovingBackground.align's maxShift, 48 px, plus
+  // the full search's rounding to 4 px)
+  let alignAtLimit = false;
+  const checkLimit = () => (alignAtLimit ||= Math.max(Math.abs(bgm.dx), Math.abs(bgm.dy)) >= 48);
   const blobs = detectLeds(ref, bgm.align(ref), s.threshold);
+  checkLimit();
   refShift[0] = bgm.dx;
   refShift[1] = bgm.dy;
   if (blobs.length < 4) throw new Error(`Only ${blobs.length} LEDs detected. Darken the room, move closer or lower the detection threshold.`);
@@ -222,6 +227,7 @@ export async function captureView(
   /** Align the background to the frame, then follow the LEDs into it. Returns the aligned background. */
   const track = (f: Frame) => {
     const bg = bgm.align(f);
+    checkLimit();
     shifts.push([bgm.dx - refShift[0], bgm.dy - refShift[1]]);
     const dets = detectBlobs(f, bg, s.threshold * 0.6);
     trackRates.push(trackPoints(xs, ys, dets, searchR, snapR));
@@ -320,8 +326,11 @@ export async function captureView(
   }
   obs.sort((a, b) => a.id - b.id);
   const trackRate = trackRates.length ? Math.min(...trackRates) : 1;
-  // camera motion, from the background alignment of each frame (relative to the reference frame)
+  // Camera motion, from the background alignment of each frame (relative to the reference frame). Too much: more
+  // than 30 px (captures have failed from ~50 px; up to ~25 px is fine), an alignment at the edge of its search
+  // range (the real motion was larger than measured), or most LEDs lost between frames.
   const motionPx = Math.round(Math.max(0, ...shifts.map(([dx, dy]) => Math.hypot(dx, dy))));
+  const tooMuchMotion = motionPx > 30 || alignAtLimit || trackRate < 0.3;
   const view: CapturedView = {
     id: `v${Date.now().toString(36)}`,
     t: Date.now(),
@@ -335,6 +344,7 @@ export async function captureView(
       corrected: obs.filter((o) => o.conf < 1).length,
       trackRate,
       motionPx,
+      tooMuchMotion,
       durationMs: performance.now() - t0,
     },
   };
