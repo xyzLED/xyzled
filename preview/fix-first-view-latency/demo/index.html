@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101012">
+<title>Controller demo</title>
+<link rel="icon" href="../icon.svg">
+<style>:root{--bg:#101012;--surface:#18181b;--raised:#222226;--line:#2c2c31;--text:#ececee;--muted:#8d8d96;--ok:#5bb98c;--warn:#d9a441;--bad:#e5484d;--r:10px;--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}html,body{background:var(--bg);height:100%;color:var(--text);-webkit-tap-highlight-color:transparent;margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}h2{margin:0 0 4px;font-size:15px;font-weight:600}h3{color:var(--muted);margin:20px 0 8px;font-size:13px;font-weight:600}p{margin:6px 0}a{color:var(--text)}code{background:var(--raised);border-radius:4px;padding:1px 5px;font-size:13px}.muted{color:var(--muted);font-size:13px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}svg{fill:none;stroke:currentColor;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round}button,select,input{font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:9px 12px}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button.primary{background:var(--text);border-color:var(--text);color:#111;font-weight:600}button.danger{color:var(--bad)}button.ghost{background:0 0}.icon{place-items:center;width:40px;padding:0;display:inline-grid}.icon svg{width:20px;height:20px}input[type=range]{appearance:none;background:0 0;border:0;width:100%;min-height:28px;padding:0}input[type=range]::-webkit-slider-runnable-track{background:var(--line);border-radius:2px;height:4px}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;background:var(--text);border-radius:50%;width:20px;height:20px;margin-top:-8px}input[type=range]::-moz-range-track{background:var(--line);border-radius:2px;height:4px}input[type=range]::-moz-range-thumb{background:var(--text);border:0;border-radius:50%;width:20px;height:20px}input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--text)}.field{margin:14px 0;display:block}.field>span{color:var(--muted);justify-content:space-between;margin-bottom:6px;font-size:13px;display:flex}.field>input:not([type=range]),.field>select{width:100%}.check{align-items:center;gap:10px;margin:14px 0;display:flex}.actions{flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;display:flex}.seg{border:1px solid var(--line);border-radius:8px;display:inline-flex;overflow:hidden}.seg button{color:var(--muted);background:0 0;border:0;border-radius:0;min-height:36px;padding:6px 14px}.seg button+button{border-left:1px solid var(--line)}.seg button.sel{background:var(--raised);color:var(--text)}output{color:var(--muted);font-variant-numeric:tabular-nums}#app{grid-template-rows:auto 1fr auto;grid-template-columns:1fr;min-height:100dvh;display:grid}.topbar{padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;border-bottom:1px solid var(--line);background:var(--bg);z-index:5;align-items:center;gap:12px;display:flex;position:sticky;top:0}.name{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;font-weight:600;overflow:hidden}.power{width:44px;height:44px;color:var(--muted);border-radius:50%;place-items:center;padding:0;display:grid}.power svg{width:20px;height:20px}.power.on{color:#111;background:var(--text);border-color:var(--text)}nav{border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom);z-index:5;grid-template-columns:repeat(5,1fr);display:grid;position:sticky;bottom:0}nav button{color:var(--muted);background:0 0;border:0;border-radius:0;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:11px;display:flex}nav button svg{width:22px;height:22px}nav button.active{color:var(--text)}nav .brand{display:none}main{min-width:0}.panel{display:none}.panel.active{display:block}.page{max-width:640px;margin:0 auto;padding:4px 16px 32px}.group{border-bottom:1px solid var(--line);padding:16px 0}.group:last-child{border-bottom:0}.group>.field:first-child,.group>.field:only-child{margin-top:0}.control.active{flex-direction:column;display:flex}.stage{border-bottom:1px solid var(--line);touch-action:none;background:#0a0a0b;height:42vh;min-height:240px;position:relative}.stage canvas{width:100%;height:100%;display:block}.stage-note{color:var(--muted);pointer-events:none;font-size:12px;position:absolute;bottom:10px;left:12px}.stage-tools{position:absolute;top:10px;right:10px}.stage-tools button{background:#00000080;border-color:#ffffff1f;min-height:34px;padding:4px 10px;font-size:13px}.fx-current{text-align:left;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;display:flex}.fx-current b{font-weight:600}.fx-current span{color:var(--muted);font-size:13px}.fx-list{flex-direction:column;display:flex}.fx-list h3:first-child{margin-top:4px}.fx-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;display:grid}.fx-grid button{text-align:left;background:0 0;min-height:38px;padding:8px 10px;font-size:14px}.fx-grid button.sel{background:var(--text);color:#111;border-color:var(--text);font-weight:600}.swatches{gap:16px;display:flex}.swatch{color:var(--muted);align-items:center;gap:8px;font-size:13px;display:flex}.swatch input{cursor:pointer;width:44px;height:36px;min-height:0;padding:2px}.presets{grid-template-columns:repeat(4,1fr);gap:6px;display:grid}.presets button{text-overflow:ellipsis;white-space:nowrap;padding:8px;font-size:14px;overflow:hidden}.presets button.empty{color:var(--muted);background:0 0;border-style:dashed}.sheet{z-index:20;position:fixed;inset:0}.sheet-bg{background:#00000080;position:absolute;inset:0}.sheet-body{background:var(--surface);border-top:1px solid var(--line);max-height:80dvh;padding-bottom:env(safe-area-inset-bottom);border-radius:14px 14px 0 0;flex-direction:column;animation:.18s ease-out rise;display:flex;position:absolute;bottom:0;left:0;right:0}.sheet-body header{justify-content:space-between;align-items:center;padding:10px 10px 4px 16px;display:flex}.sheet-body header button{color:var(--muted);background:0 0;border:0}.sheet-content{padding:0 16px 20px;overflow-y:auto}@keyframes rise{0%{opacity:0;transform:translateY(24px)}}.item{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:8px 0;padding:10px 12px}.item-head{justify-content:space-between;align-items:center;margin-bottom:6px;font-size:14px;display:flex}.item-head button{background:0 0;min-height:30px;padding:2px 10px;font-size:13px}.item-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;display:grid}.item-grid label{color:var(--muted);flex-direction:column;gap:4px;font-size:12px;display:flex}.item-grid input,.item-grid select{width:100%;min-height:36px;padding:6px 8px}.item-grid .wide{grid-column:1/-1}.item-grid .chk{color:var(--text);flex-direction:row;align-items:center;gap:8px;font-size:13px}.item-grid .chk input{width:18px;height:18px;min-height:0;accent-color:var(--text)}.item details{margin-top:8px}.item summary{cursor:pointer;color:var(--muted);padding:4px 0;font-size:13px}.item details .item-grid{margin-top:8px}.stats{background:var(--line);border:1px solid var(--line);border-radius:var(--r);grid-template-columns:repeat(2,1fr);gap:1px;display:grid;overflow:hidden}.stat{background:var(--surface);padding:8px 12px}.stat b{font-variant-numeric:tabular-nums;font-weight:600;display:block}.stat span{color:var(--muted);font-size:12px}.callout{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:12px 14px}.callout ol{margin:8px 0;padding-left:20px}.callout li{margin:4px 0}#toast{left:50%;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--raised);border:1px solid var(--line);z-index:30;border-radius:8px;max-width:90vw;padding:9px 14px;font-size:14px;position:fixed;transform:translate(-50%)}@media (min-width:900px){#app{grid-template-rows:auto 1fr;grid-template-columns:200px 1fr}.topbar{grid-column:2}nav{border-top:0;border-right:1px solid var(--line);flex-direction:column;grid-area:1/1/3;gap:2px;height:100dvh;padding:12px 8px;display:flex;top:0}nav .brand{padding:6px 10px 16px;font-weight:600;display:block}nav button{border-radius:8px;flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 10px;font-size:14px}nav button svg{width:18px;height:18px}nav button.active{background:var(--raised)}main{grid-column:2}.control.active{grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - 61px);display:grid}.stage{border-bottom:0;border-right:1px solid var(--line);height:auto}.control .page{width:100%;max-width:none;padding:4px 20px 24px;overflow-y:auto}.fx-current{display:none}#fx-sheet{position:static;display:block!important}#fx-sheet .sheet-bg,#fx-sheet header{display:none}#fx-sheet .sheet-body{background:0 0;border:0;border-radius:0;max-height:none;padding:0;animation:none;position:static}#fx-sheet .sheet-content{padding:0;overflow:visible}.fx-grid{grid-template-columns:1fr 1fr}.page{padding:12px 28px 40px}.stats{grid-template-columns:repeat(3,1fr)}#toast{bottom:24px}}</style>
+  <script type="module" crossorigin src="../assets/demo-DhGPNC5r.js"></script>
+  <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="../assets/fx-CYqUG-l4.js">
+</head>
+<body>
+<div id="app">
+<header class="topbar">
+  <span class="name" id="dev-name">xyzLED</span>
+  <span id="top-status" class="muted"></span>
+  <button id="power" class="power" title="On / off" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button>
+</header>
+
+<main>
+<!-- CONTROL -->
+<section id="tab-control" class="panel control active">
+  <div class="stage" id="stage">
+    <canvas id="pv"></canvas>
+    <div class="stage-tools"><button id="pv-reset">Reset view</button></div>
+    <p class="stage-note" id="pv-note"></p>
+  </div>
+  <div class="page">
+    <div class="group">
+      <label class="field"><span>Brightness <output id="bri-v"></output></span><input id="bri" type="range" min="1" max="255"></label>
+    </div>
+    <div class="group">
+      <button class="fx-current" id="fx-open"><span>Effect</span><b id="fx-name">–</b></button>
+      <div id="fx-sheet" class="sheet" hidden>
+        <div class="sheet-bg" data-close></div>
+        <div class="sheet-body">
+          <header><h2>Effects</h2><button class="icon" data-close aria-label="Close">✕</button></header>
+          <div class="sheet-content fx-list">
+            <h3>3D</h3><div class="fx-grid" id="fx-3d"></div>
+            <h3>Along the string</h3><div class="fx-grid" id="fx-1d"></div>
+          </div>
+        </div>
+      </div>
+      <p id="fx-nomap" class="muted warn" hidden>This effect uses the 3D map. There's no map yet, so it uses a stand-in layout. See Map.</p>
+      <div id="p-speed"><label class="field"><span><span id="l-speed">Speed</span><output id="speed-v"></output></span><input id="speed" type="range" min="0" max="255"></label></div>
+      <div id="p-intensity"><label class="field"><span><span id="l-intensity">Intensity</span><output id="intensity-v"></output></span><input id="intensity" type="range" min="0" max="255"></label></div>
+      <div class="swatches" id="p-colors">
+        <label class="swatch"><input id="c1" type="color"> Color 1</label>
+        <label class="swatch" id="p-c2"><input id="c2" type="color"> Color 2</label>
+      </div>
+      <p id="c1-hint" class="muted" hidden>Set color 1 to black for random colors.</p>
+      <div id="p-axis">
+        <h3 id="l-axis">Axis</h3>
+        <div class="seg" id="axis-seg">
+          <button data-axis="1,0,0">X</button><button data-axis="0,1,0">Y</button><button data-axis="0,0,1">Z (up)</button><button data-axis="custom">Custom</button>
+        </div>
+        <div class="actions" id="axis-custom" hidden>
+          <input id="ax" type="number" step="0.1" style="width:76px" aria-label="Axis x">
+          <input id="ay" type="number" step="0.1" style="width:76px" aria-label="Axis y">
+          <input id="az" type="number" step="0.1" style="width:76px" aria-label="Axis z">
+          <button id="axis-apply">Set</button>
+        </div>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Presets</h2>
+      <div id="presets" class="presets"></div>
+      <div class="actions">
+        <input id="preset-name" placeholder="Name" style="flex:1;min-width:110px">
+        <select id="preset-slot" aria-label="Slot"></select>
+      </div>
+      <div class="actions">
+        <button id="preset-save">Save current</button>
+        <button id="preset-del" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LEDS -->
+<section id="tab-leds" class="panel"><div class="page">
+  <div class="group">
+    <h2>Outputs</h2>
+    <p class="muted">One per LED string or strip. LEDs are numbered output 1 first, then output 2, and so on.</p>
+    <div id="outputs"></div>
+    <div class="actions"><button id="add-output">Add output</button><span class="muted">Total <b id="total-leds">0</b> LEDs</span></div>
+  </div>
+  <div class="group">
+    <h2>Segments</h2>
+    <p class="muted">LED ranges with their spacing along the wire and a brightness limit. Use them when strings with different spacing share an output. Lead-in is extra wire before the first LED. Stop is exclusive: 0–50 means LEDs 0 to 49.</p>
+    <div id="segments"></div>
+    <div class="actions"><button id="add-segment">Add segment</button></div>
+  </div>
+  <div class="group">
+    <h2>Power and output</h2>
+    <label class="field"><span>Power supply limit (mA, 0 = off)</span><input id="abl-max" type="number" min="0" max="65000" step="100" inputmode="numeric"></label>
+    <label class="field"><span>Current per LED at full white (mA)</span><input id="abl-led" type="number" min="1" max="255" inputmode="numeric"></label>
+    <label class="field"><span>Frame rate (fps)</span><input id="fps" type="number" min="5" max="120" inputmode="numeric"></label>
+    <label class="check"><input id="gamma" type="checkbox"> Gamma-correct effect colors</label>
+    <label class="field"><span>On startup</span><select id="boot-preset"></select></label>
+  </div>
+  <div class="actions"><button id="save-leds" class="primary">Save LED settings</button><span id="leds-err" class="bad"></span></div>
+</div></section>
+
+<!-- MAP -->
+<section id="tab-map" class="panel"><div class="page">
+  <div class="group">
+    <h2>3D map</h2>
+    <p id="map-status"></p>
+    <div id="map-idle">
+      <p class="muted">Map the LEDs with an Android phone: the controller turns on Bluetooth, the phone app lights the LEDs, films them and works out each LED's position, then sends the map back here.</p>
+      <label class="field"><span>Mapper app address</span><input id="mapper-url" type="url" placeholder="https://…/mapper/"></label>
+      <button id="map-start" class="primary">Start mapping</button>
+    </div>
+    <div id="map-active" class="callout" hidden>
+      <p><b>Mapping is on.</b> Bluetooth is advertising as <b id="ble-name"></b>.</p>
+      <ol>
+        <li>On the phone, open <a id="mapper-link" target="_blank" rel="noopener"></a> in Chrome.</li>
+        <li>Press <b>Connect</b> and pick <b id="ble-name2"></b>.</li>
+        <li>Capture views, solve, then press <b>Send to controller</b> and <b>Finish</b>.</li>
+      </ol>
+      <p id="map-conn" class="muted"></p>
+      <button id="map-stop" class="danger">Stop mapping</button>
+      <p class="muted">Bluetooth turns off by itself when the phone finishes, or after 10 minutes without a phone.</p>
+    </div>
+  </div>
+  <div class="group">
+    <h2>Import and export</h2>
+    <p class="muted">CSV with <code>index,x,y,z</code> rows. The phone app's CSV export works as is.</p>
+    <div class="actions">
+      <input id="map-file" type="file" accept=".csv,text/csv" style="flex:1;min-width:0">
+      <select id="map-units" aria-label="Units"><option value="m">Meters</option><option value="rel">Relative</option></select>
+      <button id="map-upload">Upload</button>
+    </div>
+    <div class="actions">
+      <button id="map-download">Download CSV</button>
+      <button id="map-clear" class="danger">Delete map</button>
+    </div>
+  </div>
+</div></section>
+
+<!-- WIFI -->
+<section id="tab-wifi" class="panel"><div class="page">
+  <div class="group">
+    <h2>Network</h2>
+    <p id="wifi-status" class="muted"></p>
+    <label class="field"><span>Network name</span><input id="ssid" list="ssids" autocomplete="off"></label>
+    <datalist id="ssids"></datalist>
+    <button id="scan">Scan for networks</button>
+    <label class="field"><span>Password</span><input id="pass" type="password" placeholder="Unchanged"></label>
+    <label class="field"><span>Hostname <output><span id="host-preview"></span>.local</output></span><input id="hostname"></label>
+    <label class="field"><span>Access point password (8+ characters)</span><input id="ap-pass" type="password" placeholder="Unchanged"></label>
+    <p class="muted">Without a reachable network the controller opens its own network <b id="ap-ssid"></b> at http://192.168.4.1.</p>
+    <div class="actions"><button id="save-wifi" class="primary">Save and connect</button></div>
+  </div>
+</div></section>
+
+<!-- SYSTEM -->
+<section id="tab-system" class="panel"><div class="page">
+  <div class="group">
+    <h2>Status</h2>
+    <div id="sys" class="stats"></div>
+    <p id="sys-err" class="bad" hidden></p>
+  </div>
+  <div class="group">
+    <h2>Firmware update</h2>
+    <p id="fw-status" class="muted">Upload <code>xyzled-&lt;chip&gt;.bin</code> from the Releases page. The controller restarts afterwards.</p>
+    <div class="actions"><input id="fw-file" type="file" accept=".bin" style="flex:1;min-width:0"><button id="fw-upload">Update</button></div>
+  </div>
+  <div class="group">
+    <button id="reboot" class="danger">Restart controller</button>
+  </div>
+</div></section>
+</main>
+
+<nav>
+  <span class="brand">xyzLED</span>
+  <button class="active" data-tab="control"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/><path d="M10 20.5h4"/></svg><span>Control</span></button>
+  <button data-tab="leds"><svg viewBox="0 0 24 24"><path d="M4 12h16"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><path d="M4 6h16M4 18h16" opacity=".4"/></svg><span>LEDs</span></button>
+  <button data-tab="map"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg><span>Map</span></button>
+  <button data-tab="wifi"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12a10 10 0 0 1 13 0"/><path d="M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r=".8"/></svg><span>Wi-Fi</span></button>
+  <button data-tab="system"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span>System</span></button>
+</nav>
+</div>
+<div id="toast" hidden></div>
+
+<script>{const ready=new Promise((r)=>(window.__demoResolve=r));const f=window.fetch.bind(window);window.fetch=(u,o)=>/[/](api|json)[/]/.test(new URL(String(u),location.href).pathname)?ready.then((h)=>h(String(u),o)):f(u,o);}</script>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, cfg = null, effects = [], info = null, presets = [], tab = 'control';
+
+function toast(msg, ms = 2500) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
+}
+async function api(path, method = 'GET', body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) {
+    if (typeof body === 'string' || body instanceof Blob || body instanceof ArrayBuffer) opt.body = body;
+    else { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  }
+  const r = await fetch(path, opt);
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(data && data.error ? data.error : r.statusText);
+  return data;
+}
+const hex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ---------------------------------------------------------------- tabs
+document.querySelectorAll('nav [data-tab]').forEach((b) => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tab));
+  if (tab === 'system' || tab === 'map') refreshInfo();
+  window.scrollTo(0, 0);
+}));
+
+// ---------------------------------------------------------------- control
+let sendTimer = null, pending = {};
+function sendState(patch, now = false) {
+  Object.assign(pending, patch);
+  Object.assign(state, patch);
+  clearTimeout(sendTimer);
+  const go = async () => { const p = pending; pending = {}; try { state = await api('/api/state', 'POST', p); } catch (e) { toast(e.message); } };
+  if (now) go(); else sendTimer = setTimeout(go, 60);
+}
+function axisKey(a) {
+  for (const k of ['1,0,0', '0,1,0', '0,0,1']) if (k.split(',').every((v, i) => Math.abs(+v - a[i]) < 1e-3)) return k;
+  return 'custom';
+}
+let customAxis = false;
+function renderControl() {
+  $('power').classList.toggle('on', state.on);
+  $('bri').value = state.bri; $('bri-v').textContent = Math.round(state.bri / 2.55) + '%';
+  $('speed').value = state.speed; $('speed-v').textContent = state.speed;
+  $('intensity').value = state.intensity; $('intensity-v').textContent = state.intensity;
+  if (document.activeElement !== $('c1')) $('c1').value = hex(state.c1);
+  if (document.activeElement !== $('c2')) $('c2').value = hex(state.c2);
+  const e = effects[state.fx] || {};
+  $('fx-name').textContent = e.name || '–';
+  document.querySelectorAll('.fx-grid button').forEach((b) => b.classList.toggle('sel', +b.dataset.fx === state.fx));
+  $('p-speed').hidden = !e.speed; $('l-speed').textContent = e.speed || '';
+  $('p-intensity').hidden = !e.intensity; $('l-intensity').textContent = e.intensity || '';
+  $('p-colors').hidden = !e.colors; $('p-c2').hidden = e.colors < 2;
+  $('c1-hint').hidden = !RANDOM_C1.includes(e.name);
+  $('p-axis').hidden = !e.axis; $('l-axis').textContent = e.axis || '';
+  const k = axisKey(state.axis);
+  document.querySelectorAll('[data-axis]').forEach((b) => b.classList.toggle('sel', b.dataset.axis === (customAxis ? 'custom' : k)));
+  $('axis-custom').hidden = !(customAxis || k === 'custom');
+  if (![$('ax'), $('ay'), $('az')].includes(document.activeElement)) [$('ax').value, $('ay').value, $('az').value] = state.axis.map((v) => +v.toFixed(3));
+  $('fx-nomap').hidden = !(e.needsMap && info && !info.map.loaded);
+}
+const RANDOM_C1 = ['Plane sweep', 'Twinkle', 'Ripples', 'Orbiting comets', 'Meteor shower'];
+$('power').onclick = () => { sendState({ on: !state.on }, true); renderControl(); };
+for (const k of ['bri', 'speed', 'intensity']) $(k).addEventListener('input', () => { sendState({ [k]: +$(k).value }); renderControl(); });
+for (const k of ['c1', 'c2']) $(k).addEventListener('input', () => sendState({ [k]: rgb($(k).value) }));
+document.querySelectorAll('[data-axis]').forEach((b) => b.addEventListener('click', () => {
+  customAxis = b.dataset.axis === 'custom';
+  if (!customAxis) sendState({ axis: b.dataset.axis.split(',').map(Number) }, true);
+  renderControl();
+}));
+$('axis-apply').onclick = () => {
+  const a = [+$('ax').value, +$('ay').value, +$('az').value];
+  if (Math.hypot(...a) < 1e-6) return toast('The axis cannot be zero');
+  sendState({ axis: a }, true);
+};
+$('fx-open').onclick = () => ($('fx-sheet').hidden = false);
+document.querySelectorAll('#fx-sheet [data-close]').forEach((el) => (el.onclick = () => ($('fx-sheet').hidden = true)));
+function buildEffects() {
+  $('fx-3d').innerHTML = $('fx-1d').innerHTML = '';
+  for (const e of effects) {
+    const b = document.createElement('button');
+    b.textContent = e.name.replace(/ \(LED order\)$/, ''); b.dataset.fx = e.id;
+    b.onclick = () => { sendState({ fx: e.id }, true); renderControl(); if (innerWidth < 900) $('fx-sheet').hidden = true; };
+    $(e.needsMap ? 'fx-3d' : 'fx-1d').appendChild(b);
+  }
+}
+
+function renderPresets() {
+  const box = $('presets'); box.innerHTML = '';
+  const sel = $('preset-slot'), boot = $('boot-preset');
+  const prevSlot = sel.value;
+  sel.innerHTML = ''; boot.innerHTML = '<option value="0">Restore the last state</option>';
+  presets.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = p ? p.name : String(i + 1);
+    b.className = p ? '' : 'empty';
+    b.disabled = !p;
+    b.onclick = async () => { try { await api('/api/presets', 'POST', { action: 'load', slot: i }); state = await api('/api/state'); renderControl(); } catch (e) { toast(e.message); } };
+    box.appendChild(b);
+    sel.add(new Option(`Slot ${i + 1}${p ? ': ' + p.name : ''}`, i));
+    boot.add(new Option(`Preset ${i + 1}${p ? ': ' + p.name : ' (empty)'}`, i + 1));
+  });
+  if (prevSlot) sel.value = prevSlot;
+  if (cfg) boot.value = cfg.bootPreset;
+}
+$('preset-save').onclick = async () => {
+  try { presets = await api('/api/presets', 'POST', { action: 'save', slot: +$('preset-slot').value, name: $('preset-name').value || 'Preset ' + (+$('preset-slot').value + 1) }); renderPresets(); toast('Preset saved'); } catch (e) { toast(e.message); }
+};
+$('preset-del').onclick = async () => {
+  try { presets = await api('/api/presets', 'POST', { action: 'delete', slot: +$('preset-slot').value }); renderPresets(); } catch (e) { toast(e.message); }
+};
+
+// ---------------------------------------------------------------- 3D preview
+// Mirrors the LEDs live (GET /api/live) on the stored map, drawn with additive glow.
+const pv = { pts: null, mapped: false, yaw: -0.5, pitch: 0.18, zoom: 1, px: null, drag: null, idle: 0, t: performance.now() };
+async function loadPreviewMap() {
+  const n = info ? info.leds : 0;
+  let pts = [];
+  if (info && info.map.loaded) {
+    try {
+      const csv = await (await fetch('/api/map')).text();
+      for (const line of csv.split('\n')) {
+        const f = line.split(',');
+        const i = parseInt(f[0], 10);
+        if (!(i >= 0) || f.length < 4) continue;
+        pts[i] = [+f[1], +f[2], +f[3]];
+      }
+    } catch { pts = []; }
+  }
+  pv.mapped = pts.some(Boolean);
+  if (!pv.mapped) {
+    // same stand-in layout the firmware uses without a map: a cone spiral
+    for (let i = 0; i < n; i++) {
+      const f = n > 1 ? i / (n - 1) : 0.5, r = 0.4 * (1 - f) + 0.03, a = f * 12 * 2 * Math.PI;
+      pts[i] = [r * Math.cos(a), r * Math.sin(a), f - 0.5];
+    }
+  }
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const p of pts) if (p) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  const c = lo.map((v, k) => (v + hi[k]) / 2), s = 1 / (Math.max(...hi.map((v, k) => v - lo[k])) || 1);
+  pv.pts = pts.map((p) => (p ? [(p[0] - c[0]) * s, (p[1] - c[1]) * s, (p[2] - c[2]) * s] : null));
+  $('pv-note').textContent = pv.mapped ? `${pts.filter(Boolean).length} LEDs · drag to rotate` : 'No map yet: stand-in layout';
+}
+const cv = $('pv'), cx = cv.getContext('2d');
+function sizeCanvas() {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d));
+}
+new ResizeObserver(sizeCanvas).observe(cv);
+function drawPreview(now) {
+  requestAnimationFrame(drawPreview);
+  const dt = Math.min(0.1, (now - pv.t) / 1000); pv.t = now;
+  if (tab !== 'control' || document.hidden || !pv.pts) return;
+  if (!pv.drag && now > pv.idle) pv.yaw += dt * 0.25;
+  const W = cv.width, H = cv.height, d = devicePixelRatio || 1;
+  cx.globalCompositeOperation = 'source-over';
+  cx.fillStyle = '#0a0a0b'; cx.fillRect(0, 0, W, H);
+  const cy = Math.cos(pv.yaw), sy = Math.sin(pv.yaw), cp = Math.cos(pv.pitch), sp = Math.sin(pv.pitch);
+  const sc = Math.min(W, H) * 0.82 * pv.zoom, dot = Math.max(1.6 * d, Math.min(W, H) / 260);
+  const k = state && state.on ? 0.35 + 0.65 * Math.sqrt(state.bri / 255) : 0;
+  const px = pv.px;
+  cx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < pv.pts.length; i++) {
+    const p = pv.pts[i];
+    if (!p) continue;
+    const x1 = p[0] * cy - p[1] * sy, y1 = p[0] * sy + p[1] * cy;
+    const z2 = p[2] * cp - y1 * sp, depth = y1 * cp + p[2] * sp;
+    const f = 2.4 / (2.4 + depth);
+    const X = W / 2 + x1 * f * sc, Y = H / 2 - z2 * f * sc;
+    let r = 0, g = 0, b = 0;
+    if (px && i * 3 + 2 < px.length) { r = px[i * 3] * k; g = px[i * 3 + 1] * k; b = px[i * 3 + 2] * k; }
+    const lit = r + g + b > 12;
+    if (!lit) { cx.fillStyle = 'rgba(120,120,130,0.22)'; cx.beginPath(); cx.arc(X, Y, dot * 0.6 * f, 0, 6.283); cx.fill(); continue; }
+    // lift dim colors so they stay visible on screen, keep the hue
+    const m = Math.max(r, g, b), lift = Math.min(3, 200 / m);
+    r = Math.min(255, r * lift) | 0; g = Math.min(255, g * lift) | 0; b = Math.min(255, b * lift) | 0;
+    const a = Math.min(1, m / 140);
+    cx.fillStyle = `rgba(${r},${g},${b},${0.16 * a})`; cx.beginPath(); cx.arc(X, Y, dot * 3.2 * f, 0, 6.283); cx.fill();
+    cx.fillStyle = `rgba(${r},${g},${b},${0.35 + 0.65 * a})`; cx.beginPath(); cx.arc(X, Y, dot * f, 0, 6.283); cx.fill();
+  }
+}
+requestAnimationFrame(drawPreview);
+async function liveLoop() {
+  for (;;) {
+    if (tab === 'control' && !document.hidden && pv.pts) {
+      try { pv.px = new Uint8Array(await (await fetch('/api/live')).arrayBuffer()); } catch { await new Promise((r) => setTimeout(r, 1000)); }
+    }
+    await new Promise((r) => setTimeout(r, tab === 'control' ? 60 : 500));
+  }
+}
+cv.addEventListener('pointerdown', (e) => { pv.drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => {
+  if (!pv.drag) return;
+  pv.yaw += (e.clientX - pv.drag.x) * 0.01;
+  pv.pitch = Math.max(-1.2, Math.min(1.2, pv.pitch + (e.clientY - pv.drag.y) * 0.01));
+  pv.drag = { x: e.clientX, y: e.clientY };
+});
+const endDrag = () => { pv.drag = null; pv.idle = performance.now() + 4000; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); pv.zoom = Math.max(0.4, Math.min(4, pv.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+$('pv-reset').onclick = () => { pv.yaw = -0.5; pv.pitch = 0.18; pv.zoom = 1; pv.idle = 0; };
+
+// ---------------------------------------------------------------- LEDs
+// Output editor. Edits go straight into cfg.outputs; changing the type re-renders the item.
+const typeOf = (o) => cfg.limits.types.find((t) => t.id === o.type) || cfg.limits.types[0];
+function perms(str) {
+  if (str.length <= 1) return [str];
+  const out = [];
+  for (let i = 0; i < str.length; i++) for (const p of perms(str.slice(0, i) + str.slice(i + 1))) out.push(str[i] + p);
+  return out;
+}
+function orderOptions(t, cur) {
+  const base = t.kind === 'net' || t.varChannels ? [...perms('RGB'), ...perms('RGBW')] : t.order.length <= 4 ? perms(t.order) : [t.order];
+  if (!base.includes(cur)) base.unshift(cur);
+  return base;
+}
+const CHANNEL_HELP = 'R G B = color, W = white (warm), C = cold white, A = amber, X = unused';
+function outputItem(o, i) {
+  const t = typeOf(o);
+  const el = document.createElement('div'); el.className = 'item'; el.dataset.kind = 'output';
+  const opt = (v, label, sel) => `<option value="${esc(String(v))}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
+  const groups = [['onewire', 'One data pin'], ['clocked', 'Data and clock pins'], ['net', 'Network']];
+  const typeSel = groups.map(([k, g]) => `<optgroup label="${g}">${cfg.limits.types.filter((x) => x.kind === k).map((x) => opt(x.id, x.label, x.id === t.id)).join('')}</optgroup>`).join('');
+  const num = (label, k, v, attrs = '') => `<label>${label}<input type="number" value="${v}" data-k="${k}" inputmode="numeric" ${attrs}></label>`;
+  const orders = orderOptions(t, o.order);
+  const orderField = orders.length > 1
+    ? `<label title="${CHANNEL_HELP}">Color order<select data-k="order">${orders.map((x) => opt(x, x, x === o.order)).join('')}</select></label>`
+    : `<label title="${CHANNEL_HELP}">Channel order<input data-k="order" value="${esc(o.order)}" maxlength="6" autocapitalize="characters"></label>`;
+  const hasRgb = /R/.test(o.order), hasW = /[WC]/.test(o.order), cct = /W/.test(o.order) && /C/.test(o.order);
+  let main = '', more = '';
+  if (t.kind === 'net') {
+    main = `<label class="wide">Receiver IP address<input data-k="ip" value="${esc(o.ip || '')}" placeholder="192.168.1.50" inputmode="decimal"></label>
+      ${num('LEDs', 'count', o.count, `min="0" max="${cfg.limits.ledsPerOutput}"`)}${orderField}`;
+    more = num('Port (0 = default)', 'port', o.port || 0, 'min="0" max="65535"') + (t.id === 'ddp' ? '' : num('First universe', 'universe', o.universe ?? 1, 'min="0" max="63999"'));
+  } else {
+    main = num(t.kind === 'clocked' ? 'Data GPIO' : 'GPIO', 'pin0', o.pins?.[0] ?? -1, 'min="0" max="48"')
+      + (t.kind === 'clocked' ? num('Clock GPIO', 'pin1', o.pins?.[1] ?? -1, 'min="0" max="48"') : '')
+      + num('LEDs', 'count', o.count, `min="0" max="${cfg.limits.ledsPerOutput}"`) + orderField;
+    more = num('Skip first LEDs', 'skip', o.skip || 0, 'min="0" max="255"')
+      + `<label class="chk"><input type="checkbox" data-k="reverse" ${o.reverse ? 'checked' : ''}> Reversed</label>`
+      + (t.kind === 'onewire' ? `<label class="chk"><input type="checkbox" data-k="invert" ${o.invert ? 'checked' : ''}> Inverted signal</label>` : '')
+      + (t.kind === 'clocked' ? num('Clock (kHz, 0 = 2000)', 'freqK', Math.round((o.freq || 0) / 1000), 'min="0" max="20000"') : '');
+    if (t.id === 'custom') {
+      const tm = o.timing || { t0h: 400, t1h: 800, period: 1250, reset: 300 };
+      main += `<p class="muted wide" style="margin:4px 0 0">Bit timing from the chip's datasheet. ${CHANNEL_HELP}.</p>`
+        + num('0 bit high (ns)', 't0h', tm.t0h, 'min="100" max="5000"') + num('1 bit high (ns)', 't1h', tm.t1h, 'min="100" max="5000"')
+        + num('Bit length (ns)', 'period', tm.period, 'min="600" max="5000"') + num('Latch (µs)', 'reset', tm.reset, 'min="10" max="1500"');
+    }
+  }
+  if (hasRgb && hasW) more += `<label>White channel<select data-k="white">${[['accurate', 'Accurate'], ['brighter', 'Brighter'], ['max', 'Max'], ['none', 'Off']].map(([v, l]) => opt(v, l, v === (o.white || 'accurate'))).join('')}</select></label>`;
+  if (cct) more += `<label class="wide">Warm ↔ cold white <input type="range" min="0" max="255" value="${o.cct ?? 127}" data-k="cct"></label>`;
+  el.innerHTML = `<div class="item-head"><b>Output ${i + 1}</b><button class="danger">Remove</button></div>
+    <div class="item-grid"><label class="wide">LED type<select data-k="type">${typeSel}</select></label>${main}</div>
+    <details><summary>More options</summary><div class="item-grid">${more}</div></details>`;
+  el.querySelector('button.danger').onclick = () => { readLeds(); cfg.outputs.splice(i, 1); renderLeds(); };
+  el.querySelectorAll('[data-k]').forEach((x) => x.addEventListener(x.type === 'checkbox' || x.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = x.dataset.k, v = x.type === 'checkbox' ? x.checked : x.value;
+    if (k === 'type') {
+      const nt = cfg.limits.types.find((y) => y.id === v);
+      o.type = v; o.order = nt.order;
+      o.pins = nt.kind === 'net' ? [] : nt.kind === 'clocked' ? [o.pins?.[0] ?? 0, o.pins?.[1] ?? nextPin([o.pins?.[0]])] : [o.pins?.[0] ?? 0];
+      const open = el.querySelector('details').open;
+      const n = outputItem(o, i); el.replaceWith(n); n.querySelector('details').open = open;
+      updateTotal(); return;
+    }
+    if (k === 'pin0' || k === 'pin1') { o.pins = o.pins || []; o.pins[+k[3]] = +v; }
+    else if (k === 'order') { o.order = String(v).toUpperCase(); if (x.tagName === 'SELECT') { const open = el.querySelector('details').open; const n = outputItem(o, i); el.replaceWith(n); n.querySelector('details').open = open; } }
+    else if (k === 'freqK') o.freq = +v * 1000;
+    else if (['t0h', 't1h', 'period', 'reset'].includes(k)) { o.timing = o.timing || { t0h: 400, t1h: 800, period: 1250, reset: 300 }; o.timing[k] = +v; }
+    else if (['count', 'skip', 'port', 'universe', 'cct'].includes(k)) o[k] = +v;
+    else o[k] = v;
+    if (k === 'count') updateTotal();
+  }));
+  return el;
+}
+function nextPin(extra = []) {
+  const used = [...cfg.outputs.flatMap((o) => o.pins || []), ...extra];
+  return (cfg.limits.pins || [16, 17, 18]).find((p) => !used.includes(p)) ?? 0;
+}
+function segmentItem(s, i) {
+  const el = document.createElement('div'); el.className = 'item'; el.dataset.kind = 'segment';
+  el.innerHTML = `<div class="item-head"><input value="${esc(s.name)}" data-k="name" maxlength="15" aria-label="Name" style="min-height:32px;padding:4px 8px;flex:1;margin-right:8px"><button class="danger">Remove</button></div>
+    <div class="item-grid">
+      <label>Start<input type="number" min="0" value="${s.start}" data-k="start" inputmode="numeric"></label>
+      <label>Stop<input type="number" min="1" value="${s.stop}" data-k="stop" inputmode="numeric"></label>
+      <label>Spacing (mm)<input type="number" min="0" step="0.1" value="${s.spacingMm}" data-k="spacingMm" inputmode="decimal"></label>
+      <label>Lead-in (mm)<input type="number" min="0" step="1" value="${s.leadMm}" data-k="leadMm" inputmode="numeric"></label>
+      <label>Max brightness %<input type="number" min="0" max="100" value="${Math.round(s.maxBri / 2.55)}" data-k="maxBriPct" inputmode="numeric"></label>
+    </div>`;
+  el.querySelector('button').onclick = () => { readLeds(); cfg.segments.splice(i, 1); renderLeds(); };
+  return el;
+}
+function updateTotal() {
+  let n = 0;
+  cfg.outputs.forEach((o) => (n += +o.count || 0));
+  $('total-leds').textContent = n;
+}
+function renderLeds() {
+  const ob = $('outputs'); ob.innerHTML = '';
+  cfg.outputs.forEach((o, i) => ob.appendChild(outputItem(o, i)));
+  const sb = $('segments'); sb.innerHTML = cfg.segments.length ? '' : '<p class="muted">No segments.</p>';
+  cfg.segments.forEach((s, i) => sb.appendChild(segmentItem(s, i)));
+  $('add-output').disabled = cfg.outputs.length >= cfg.limits.outputs;
+  $('add-segment').disabled = cfg.segments.length >= cfg.limits.segments;
+  $('abl-max').value = cfg.abl.maxMa; $('abl-led').value = cfg.abl.ledMa;
+  $('fps').value = cfg.fps; $('gamma').checked = cfg.gamma;
+  $('boot-preset').value = cfg.bootPreset;
+  updateTotal();
+}
+function readLeds() {
+  const val = (el, k) => el.querySelector(`[data-k=${k}]`).value;
+  cfg.segments = [...$('segments').querySelectorAll('.item')].map((el) => ({
+    name: val(el, 'name'), start: +val(el, 'start'), stop: +val(el, 'stop'), spacingMm: +val(el, 'spacingMm'), leadMm: +val(el, 'leadMm'),
+    maxBri: Math.round(Math.min(100, Math.max(0, +val(el, 'maxBriPct'))) * 2.55),
+  }));
+}
+$('add-output').onclick = () => {
+  readLeds();
+  const last = cfg.outputs[cfg.outputs.length - 1];
+  const t = last ? typeOf(last) : cfg.limits.types[0];
+  const pins = t.kind === 'net' ? [] : t.kind === 'clocked' ? [nextPin(), 0] : [nextPin()];
+  if (t.kind === 'clocked') pins[1] = nextPin([pins[0]]);
+  cfg.outputs.push({ type: t.id, pins, count: 50, order: last ? last.order : t.order, white: 'accurate', cct: 127, universe: 1 });
+  renderLeds();
+};
+$('add-segment').onclick = () => {
+  readLeds();
+  const total = cfg.outputs.reduce((s, o) => s + o.count, 0);
+  const start = cfg.segments.reduce((m, s) => Math.max(m, s.stop), 0);
+  cfg.segments.push({ name: 'Segment ' + (cfg.segments.length + 1), start: Math.min(start, Math.max(0, total - 1)), stop: total, spacingMm: 0, leadMm: 0, maxBri: 255 });
+  renderLeds();
+};
+$('save-leds').onclick = async () => {
+  readLeds();
+  $('leds-err').textContent = '';
+  try {
+    cfg = await api('/api/config', 'POST', {
+      outputs: cfg.outputs, segments: cfg.segments,
+      abl: { maxMa: +$('abl-max').value, ledMa: +$('abl-led').value },
+      fps: +$('fps').value, gamma: $('gamma').checked, bootPreset: +$('boot-preset').value,
+    });
+    renderLeds(); toast('Saved');
+    setTimeout(async () => { await refreshInfo(); loadPreviewMap(); }, 500);
+  } catch (e) { $('leds-err').textContent = e.message; }
+};
+
+// ---------------------------------------------------------------- map
+function mapperUrl() { return (cfg && cfg.mapperUrl) || ''; }
+let mapKey = '';
+function renderMap() {
+  if (!info) return;
+  const m = info.map, mp = info.mapping;
+  if (m.loaded) {
+    const ext = m.max.map((v, i) => v - m.min[i]);
+    const unit = m.units === 'mm' ? (v) => (v / 1000).toFixed(2) + ' m' : (v) => (v / 1000).toFixed(2);
+    $('map-status').innerHTML = `<span class="ok">Map stored</span> · ${m.count} LEDs · ${ext.map(unit).join(' × ')}${m.units === 'mm' ? '' : ' (relative units)'}`;
+  } else $('map-status').innerHTML = '<span class="warn">No map yet.</span> <span class="muted">3D effects use a stand-in layout until you map the LEDs.</span>';
+  $('map-idle').hidden = mp.active; $('map-active').hidden = !mp.active;
+  $('ble-name').textContent = $('ble-name2').textContent = mp.bleName;
+  const url = mapperUrl();
+  $('mapper-link').textContent = url || '(set the mapper app address first)';
+  $('mapper-link').href = url || '#';
+  $('map-conn').innerHTML = mp.connected ? `<span class="ok">Phone connected</span> · ${mp.commands} commands received` : 'Waiting for the phone to connect…';
+  if (document.activeElement !== $('mapper-url')) $('mapper-url').value = url;
+  $('top-status').textContent = mp.active ? 'Mapping' : '';
+  const key = `${m.loaded}/${m.count}/${m.min}/${m.max}/${info.leds}`;
+  if (key !== mapKey) { mapKey = key; loadPreviewMap(); }
+}
+$('map-start').onclick = async () => {
+  const url = $('mapper-url').value.trim();
+  if (url && url !== mapperUrl()) { try { cfg = await api('/api/config', 'POST', { mapperUrl: url }); } catch (e) { return toast(e.message); } }
+  if (!url) toast('Tip: enter the mapper app address so it can be shown here.', 4000);
+  try { await api('/api/mapping', 'POST', { active: true }); await refreshInfo(); } catch (e) { toast(e.message); }
+};
+$('map-stop').onclick = async () => { try { await api('/api/mapping', 'POST', { active: false }); await refreshInfo(); } catch (e) { toast(e.message); } };
+$('map-upload').onclick = async () => {
+  const f = $('map-file').files[0];
+  if (!f) return toast('Choose a CSV file');
+  try { info = await api('/api/map?units=' + $('map-units').value, 'POST', f); mapKey = ''; renderMap(); toast('Map uploaded'); } catch (e) { toast(e.message); }
+};
+$('map-download').onclick = () => { const a = document.createElement('a'); a.href = '/api/map'; a.download = 'ledmap.csv'; a.click(); };
+$('map-clear').onclick = async () => {
+  if (!confirm('Delete the stored 3D map?')) return;
+  try { await api('/api/map', 'DELETE'); await refreshInfo(); } catch (e) { toast(e.message); }
+};
+
+// ---------------------------------------------------------------- wifi
+function renderWifi() {
+  const w = info && info.wifi;
+  if (w) {
+    $('wifi-status').innerHTML = w.connected ? `<span class="ok">Connected</span> to ${esc(w.ssid)} · ${w.ip} · ${w.rssi} dBm` : (w.ssid ? `<span class="warn">Not connected</span> to ${esc(w.ssid)}.` : 'No network set.') + (w.apActive ? ` Access point <b>${esc(w.apSsid)}</b> is on.` : '');
+    $('ap-ssid').textContent = w.apSsid;
+  }
+  if (cfg && document.activeElement !== $('ssid')) {
+    $('ssid').value = cfg.wifi.ssid; $('hostname').value = cfg.hostname;
+    $('pass').placeholder = cfg.wifi.hasPass ? 'Unchanged' : 'None';
+  }
+  if (cfg) $('dev-name').textContent = cfg.hostname || 'xyzLED';
+  $('host-preview').textContent = $('hostname').value;
+}
+$('hostname').addEventListener('input', renderWifi);
+$('scan').onclick = async () => {
+  $('scan').disabled = true;
+  try {
+    const list = await api('/api/scan');
+    $('ssids').innerHTML = list.map((n) => `<option value="${esc(n.ssid)}">${n.rssi} dBm${n.open ? ' · open' : ''}</option>`).join('');
+    toast(`${list.length} networks found`);
+  } catch (e) { toast(e.message); }
+  $('scan').disabled = false;
+};
+$('save-wifi').onclick = async () => {
+  const wifi = { ssid: $('ssid').value.trim(), pass: $('pass').value };
+  if (!$('ssid').value.trim()) wifi.clearPass = true;
+  if ($('ap-pass').value) wifi.apPass = $('ap-pass').value;
+  try {
+    cfg = await api('/api/config', 'POST', { wifi, hostname: $('hostname').value.trim() });
+    $('pass').value = $('ap-pass').value = '';
+    toast(`Connecting… then open http://${cfg.hostname}.local`, 6000);
+  } catch (e) { toast(e.message); }
+};
+
+// ---------------------------------------------------------------- system
+function renderSystem() {
+  if (!info) return;
+  const up = info.uptimeS, h = Math.floor(up / 3600), m = Math.floor((up % 3600) / 60);
+  const rows = [
+    ['Firmware', info.version], ['Chip', info.chip], ['Uptime', `${h} h ${m} min`],
+    ['Free memory', (info.freeHeap / 1024).toFixed(0) + ' KB'], ['LEDs', info.leds],
+    ['Frame rate', info.fps.toFixed(1) + ' fps'],
+    ['Estimated current', info.currentMa + ' mA' + (info.ablActive ? ' (limited)' : '')],
+  ];
+  $('sys').innerHTML = rows.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  $('sys-err').hidden = !info.ledError; $('sys-err').textContent = info.ledError || '';
+}
+$('fw-upload').onclick = async () => {
+  const f = $('fw-file').files[0];
+  if (!f) return toast('Choose a .bin file');
+  $('fw-status').textContent = 'Uploading…';
+  try { await api('/api/update', 'POST', f); $('fw-status').textContent = 'Done. Restarting…'; setTimeout(() => location.reload(), 8000); }
+  catch (e) { $('fw-status').textContent = 'Update failed: ' + e.message; }
+};
+$('reboot').onclick = async () => { if (confirm('Restart the controller?')) { await api('/api/reboot', 'POST').catch(() => {}); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } };
+
+// ---------------------------------------------------------------- polling
+async function refreshInfo() {
+  try { info = await api('/api/info'); } catch { return; }
+  renderMap(); renderWifi(); renderSystem();
+  if (state) renderControl();
+}
+async function init() {
+  try {
+    [state, cfg, effects, presets] = await Promise.all([api('/api/state'), api('/api/config'), api('/api/effects'), api('/api/presets')]);
+  } catch (e) { toast('Cannot reach the controller: ' + e.message, 6000); return; }
+  buildEffects();
+  renderPresets(); renderLeds(); renderWifi();
+  await refreshInfo();
+  renderControl();
+  liveLoop();
+  setInterval(() => { if (!document.hidden) refreshInfo(); }, 3000);
+}
+init();
+</script>
+</body>
+</html>

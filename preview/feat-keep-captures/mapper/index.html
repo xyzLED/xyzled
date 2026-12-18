@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#101012" />
+    <title>xyzLED mapper</title>
+    <link rel="icon" href="../icon.svg" />
+    <script type="module" crossorigin src="../assets/mapper-CTm5O-O1.js"></script>
+    <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="stylesheet" crossorigin href="../assets/mapper-DJk3UiJe.css">
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="../">xyzLED</a>
+        <button id="conn-pill" class="pill">Not connected</button>
+      </header>
+
+      <main>
+        <!-- CAPTURE -->
+        <section id="tab-capture" class="panel capture active">
+          <div id="preview" class="preview">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div id="hud"></div>
+            <div class="preview-tools">
+              <select id="camera-select" class="hidden" aria-label="Camera"></select>
+              <button id="btn-settings" class="icon-btn" aria-label="Camera and detection settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+              </button>
+            </div>
+            <div id="camera-empty" class="preview-empty">
+              <p>The camera is off.</p>
+              <button id="btn-camera" class="primary">Start camera</button>
+            </div>
+            <div class="progress"><div id="progress-bar"></div></div>
+          </div>
+          <div class="capture-bar">
+            <p id="capture-status">Point the camera at the LEDs and capture a view from each position.</p>
+            <div class="capture-controls">
+              <button id="btn-coverage" class="tile" aria-label="Coverage details">
+                <b id="cov-views">0</b><span>views</span>
+              </button>
+              <button id="btn-capture" class="shutter" disabled aria-label="Capture view"><span></span></button>
+              <button id="btn-auto" class="tile" disabled aria-pressed="false"><b>Auto</b><span id="auto-state">off</span></button>
+            </div>
+            <button id="btn-coverage-bar" class="cov-bar" aria-label="Coverage details">
+              <span class="cov-track"><span id="cov-fill3"></span><span id="cov-fill2"></span></span>
+              <span id="cov-text">No LEDs seen yet</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- MAP -->
+        <section id="tab-map" class="panel mapview">
+          <div class="viewer-wrap">
+            <div id="viewer" class="viewer"></div>
+            <div id="viewer-empty" class="preview-empty">
+              <p>Capture at least 2 views (ideally 10 or more), then solve.</p>
+            </div>
+            <div class="legend">
+              <span><i class="located"></i>Located</span><span><i class="interpolated"></i>Filled in</span><span><i class="suspect"></i>Suspect</span><span><i class="cam"></i>Camera</span>
+            </div>
+          </div>
+          <div class="map-bar">
+            <p id="solve-status">Not solved yet.</p>
+            <p id="pick-info" class="muted hidden"></p>
+            <div class="actions">
+              <button id="btn-solve" class="primary">Solve 3D</button>
+              <button id="btn-sweep">Sweep test</button>
+              <button id="btn-more" class="icon-btn" aria-label="More">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>
+              </button>
+            </div>
+            <div id="controller-card" class="actions hidden">
+              <button id="btn-send-map">Send to controller</button>
+              <button id="btn-finish">Finish</button>
+            </div>
+            <p id="controller-status" class="muted"></p>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tabbar">
+        <button data-tab="capture" class="tab active">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.5" /></svg><span>Capture</span>
+        </button>
+        <button data-tab="map" class="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 12l9-5M12 12v10M12 12L3 7" /></svg><span>Map</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- CONNECT -->
+    <div id="connect-modal" class="sheet modal" hidden>
+      <div class="sheet-backdrop" data-close></div>
+      <div class="sheet-body" role="dialog" aria-label="Connect to the controller">
+        <div class="sheet-content">
+          <h2>Connect to the controller</h2>
+          <p class="muted">On the controller's web page, open Map and press Start mapping. Then connect here and pick the device whose name starts with xyzLED.</p>
+          <p id="conn-status" class="muted"></p>
+          <p id="conn-warning" class="warn hidden"></p>
+          <div class="actions">
+            <button id="btn-connect" class="primary">Connect</button>
+            <button data-close>Not now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEETS -->
+    <div id="sheet-coverage" class="sheet" hidden>
+      <div class="sheet-backdrop" data-close></div>
+      <div class="sheet-body" role="dialog" aria-label="Coverage">
+        <header><h2>Coverage</h2><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+        <div class="sheet-content">
+          <div id="coverage" class="stats"></div>
+          <canvas id="coverage-map" class="coverage-map hidden"></canvas>
+          <div id="coverage-legend" class="coverage-legend hidden">
+            <span><i style="background: var(--bad)"></i>Seen 0–1×</span><span><i style="background: var(--warn)"></i>2×</span><span><i style="background: var(--ok)"></i>3× or more</span><span><i class="cam"></i>Camera</span>
+          </div>
+          <p id="coverage-hint" class="muted"></p>
+          <p class="muted">Each LED should be seen in 3 or more views from clearly different directions. Walk 20–40° around the object between views; turning on the spot doesn't help.</p>
+          <h3>Views</h3>
+          <div id="views-list" class="list"></div>
+          <p id="views-note" class="muted">Views are kept on this phone until you clear them, also after reloading the page.</p>
+          <div class="actions"><button id="btn-clear-views" class="danger">Clear all views</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sheet-settings" class="sheet" hidden>
+      <div class="sheet-backdrop" data-close></div>
+      <div class="sheet-body" role="dialog" aria-label="Settings">
+        <header><h2>Camera and detection</h2><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+        <div class="sheet-content">
+          <label class="check"><input id="dim-scenes" type="checkbox" checked /> Dim the camera in bright rooms</label>
+          <p class="muted">Locks exposure and white balance while scanning.</p>
+          <label class="field"
+            ><span>Detection threshold <output id="thr-val"></output></span>
+            <input id="threshold" type="range" min="10" max="150" value="40" />
+          </label>
+          <label class="field"
+            ><span>Settle time after an LED change <output id="settle-val"></output> ms</span>
+            <input id="settle" type="range" min="40" max="400" step="10" value="120" />
+          </label>
+          <label class="field"
+            ><span>Frames per symbol</span>
+            <select id="fps-sym"><option>1</option><option selected>2</option><option>3</option></select>
+          </label>
+          <label class="field"
+            ><span>LED brightness while mapping <output id="bright-val"></output></span>
+            <input id="brightness" type="range" min="5" max="255" value="40" />
+          </label>
+          <p class="muted">On camera the LEDs should look like small colored dots, not white blobs.</p>
+          <h3>Camera</h3>
+          <div id="cam-controls"><p class="muted">Start the camera to see its controls.</p></div>
+          <button id="btn-camera-restart">Restart camera</button>
+          <h3>Controller</h3>
+          <div id="controller-info"><p class="muted">Not connected.</p></div>
+          <h3>Diagnostics</h3>
+          <label class="check"><input id="diag-on" type="checkbox" /> Send diagnostics</label>
+          <p class="muted">Uploads each view's photos and measurements, and the solver log, to a diagnostics server for debugging.</p>
+          <label class="field"
+            ><span>Server address</span>
+            <input id="diag-url" type="url" inputmode="url" placeholder="The dev server (/api/diag)" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div id="sheet-more" class="sheet" hidden>
+      <div class="sheet-backdrop" data-close></div>
+      <div class="sheet-body" role="dialog" aria-label="Map details">
+        <header><h2>Map</h2><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+        <div class="sheet-content">
+          <div id="solve-stats" class="stats"></div>
+          <h3>Find an LED</h3>
+          <div class="actions">
+            <input id="find-index" type="number" min="0" inputmode="numeric" placeholder="LED number" />
+            <button id="btn-find">Light up</button>
+          </div>
+          <p class="muted">You can also tap an LED in the 3D view.</p>
+          <h3>Export</h3>
+          <div class="actions">
+            <button id="btn-csv">CSV</button>
+            <button id="btn-json">JSON</button>
+          </div>
+          <div class="actions">
+            <select id="projection" aria-label="WLED projection">
+              <option value="front">Front (x, z)</option>
+              <option value="side">Side (y, z)</option>
+              <option value="top">Top (x, y)</option>
+              <option value="cylinder">Cylinder unwrap</option>
+            </select>
+            <button id="btn-ledmap">WLED ledmap.json</button>
+          </div>
+          <h3>Session</h3>
+          <div class="actions">
+            <button id="btn-save-session">Save</button>
+            <label class="filebtn">Load<input id="load-session" type="file" accept=".json,application/json" /></label>
+            <button id="btn-clear" class="danger">Clear views</button>
+          </div>
+          <details>
+            <summary>Solver log</summary>
+            <pre id="log"></pre>
+          </details>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>

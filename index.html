@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101012" />
+    <meta name="description" content="Map the 3D position of every LED with your phone's camera, then play effects that move through real space." />
+    <title>xyzLED</title>
+    <link rel="icon" href="./icon.svg" />
+    <script type="module" crossorigin src="./assets/home-D6VNG73X.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="./assets/fx-CYqUG-l4.js">
+    <link rel="stylesheet" crossorigin href="./assets/home-G_mAgp5g.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">xyzLED</a>
+      <nav>
+        <a href="./demo/">Demo</a>
+        <a href="./mapper/">Mapper</a>
+        <a href="https://github.com/xyzLED/xyzled/blob/main/docs/README.md">Docs</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Map your lights in 3D with a phone.</h1>
+          <p class="lead">
+            xyzLED uses your phone's camera to find every LED on a tree, a wall, or anything else you've wrapped in lights.
+            Then the controller plays effects that move through real space: a plane sweeping upward, fireworks bursting from the
+            top, rain falling down.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="./demo/">Try the controller demo</a>
+            <a class="button" href="https://github.com/xyzLED/xyzled/blob/main/docs/setup.md">Setup guide</a>
+          </div>
+        </div>
+        <figure class="hero-view">
+          <canvas id="cone" aria-label="Effect preview on a cone of LEDs"></canvas>
+          <figcaption><button id="fx-next" title="Next effect"><span id="fx-name">Loading…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button><span class="muted">250 LEDs on a cone, rendered by the firmware's effect code</span></figcaption>
+        </figure>
+      </section>
+
+      <section class="steps">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <h3>Build the controller</h3>
+            <p>
+              Install the firmware on an ESP32 board and connect your LEDs. It drives WS2812B, SK6812, WS2811, APA102 and most
+              other chips that WLED supports, on up to 16 outputs, or sends to other controllers over Wi-Fi.
+            </p>
+          </li>
+          <li>
+            <h3>Map</h3>
+            <p>
+              Open the mapper on your phone and connect to the controller over Bluetooth. Every LED blinks its own code while
+              you take a photo from 10 or more spots around the object. The app works out where each LED is and sends the map
+              to the controller.
+            </p>
+          </li>
+          <li>
+            <h3>Play</h3>
+            <p>
+              Pick an effect on the controller's web page, from your phone or computer. 3D effects use the map, so the light
+              follows the real shape instead of the order of the wire.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="needs">
+        <h2>What you need</h2>
+        <ul>
+          <li>An ESP32, ESP32-S3, ESP32-C3 or ESP32-C6 board.</li>
+          <li>Addressable LEDs and a power supply that suits them.</li>
+          <li>An Android phone with Chrome for mapping. iPhones can't map, because Safari has no Web Bluetooth.</li>
+        </ul>
+      </section>
+
+      <section class="install" id="install">
+        <h2>Install the firmware</h2>
+        <p>
+          Plug the ESP32 into this computer with a USB cable and press the button. It works in Chrome and Edge on a computer.
+          It installs the <a href="https://github.com/xyzLED/xyzled/releases/latest">latest release</a>. The
+          <a href="https://github.com/xyzLED/xyzled/blob/main/docs/setup.md">setup guide</a> explains what to do next.
+        </p>
+        <div class="actions">
+          <esp-web-install-button manifest="./install/manifest.json">
+            <button slot="activate" class="button primary">Install on an ESP32</button>
+            <span slot="unsupported" class="muted">This browser can't talk to USB devices. Open this page in Chrome or Edge on a computer.</span>
+            <span slot="not-allowed" class="muted">The installer needs a secure (HTTPS) page.</span>
+          </esp-web-install-button>
+          <a class="button" href="./mapper/">Open the mapper</a>
+          <a class="button" href="https://github.com/xyzLED/xyzled">Source code</a>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+  </body>
+</html>

@@ -1,0 +1,91 @@
+{
+  "name": "xyzLED",
+  "version": "0.3.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "xyzled-esp32-bootloader.bin",
+          "offset": 4096
+        },
+        {
+          "path": "xyzled-esp32-partition-table.bin",
+          "offset": 32768
+        },
+        {
+          "path": "xyzled-esp32-ota_data_initial.bin",
+          "offset": 57344
+        },
+        {
+          "path": "xyzled-esp32.bin",
+          "offset": 131072
+        }
+      ]
+    },
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [
+        {
+          "path": "xyzled-esp32c3-bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "xyzled-esp32c3-partition-table.bin",
+          "offset": 32768
+        },
+        {
+          "path": "xyzled-esp32c3-ota_data_initial.bin",
+          "offset": 57344
+        },
+        {
+          "path": "xyzled-esp32c3.bin",
+          "offset": 131072
+        }
+      ]
+    },
+    {
+      "chipFamily": "ESP32-C6",
+      "parts": [
+        {
+          "path": "xyzled-esp32c6-bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "xyzled-esp32c6-partition-table.bin",
+          "offset": 32768
+        },
+        {
+          "path": "xyzled-esp32c6-ota_data_initial.bin",
+          "offset": 57344
+        },
+        {
+          "path": "xyzled-esp32c6.bin",
+          "offset": 131072
+        }
+      ]
+    },
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "xyzled-esp32s3-bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "xyzled-esp32s3-partition-table.bin",
+          "offset": 32768
+        },
+        {
+          "path": "xyzled-esp32s3-ota_data_initial.bin",
+          "offset": 57344
+        },
+        {
+          "path": "xyzled-esp32s3.bin",
+          "offset": 131072
+        }
+      ]
+    }
+  ]
+}
