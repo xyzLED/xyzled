@@ -1,4 +1,6 @@
 // Blob detection, color measurement and frame-to-frame tracking on RGBA frames.
+// The heavy loops also exist in WebAssembly (wasm/vision.c), used when loaded (see visionWasm.ts).
+import { visionEngine, type VisionEngine } from './visionWasm';
 
 export interface Frame {
   data: Uint8ClampedArray; // RGBA
@@ -41,17 +43,33 @@ export class MovingBackground {
   readonly w: number;
   readonly h: number;
   /** per-channel max over a (2r+1)² window */
-  private dil: Float32Array;
-  private lum: Uint8Array; // quarter-resolution luma of the background
-  private full: Uint8Array; // full-resolution luma
-  private out: Float32Array;
+  private dil!: Float32Array;
+  private lum!: Uint8Array; // quarter-resolution luma of the background
+  private full!: Uint8Array; // full-resolution luma
+  private out!: Float32Array;
+  /** the WebAssembly engine holding this background, if it was available */
+  private e: VisionEngine | null = null;
   /** shift of the last aligned frame relative to the background (frame(x) ≈ bg(x - shift)) */
   dx = 0;
   dy = 0;
+  /** whether dx, dy come from an earlier frame, so the next search can start there */
+  private tracked = false;
 
   constructor(frames: Frame[], r = 2) {
-    const bg = makeBackground(frames);
     const w = (this.w = frames[0].width), h = (this.h = frames[0].height);
+    const e = visionEngine();
+    if (e?.size(w, h)) {
+      e.ex.bg_reset();
+      for (const f of frames) {
+        e.load(f);
+        e.ex.bg_add();
+      }
+      e.ex.bg_finish(frames.length, r);
+      this.e = e;
+      this.out = e.out;
+      return;
+    }
+    const bg = makeBackground(frames);
     this.dil = dilate3(bg, w, h, r);
     this.out = new Float32Array(this.dil.length);
     this.full = new Uint8Array(w * h);
@@ -59,25 +77,101 @@ export class MovingBackground {
     this.lum = quarter(this.full, w, h);
   }
 
-  /** Estimate the frame's shift relative to the background and return the aligned background. */
+  /**
+   * Estimate the frame's shift relative to the background and return the aligned background.
+   * The first frame gets a full search; later ones start from the previous shift and walk downhill, since a
+   * handheld phone moves only a pixel or two between frames. That is ~50x less work, which matters on phones
+   * where Chrome's JavaScript optimizer is turned off (Android's Advanced Protection does that).
+   */
   align(f: Frame, maxShift = 48): Float32Array {
-    const { w, h } = this;
-    const fl = new Uint8Array(w * h);
-    const d = f.data;
-    for (let p = 0, i = 0; p < w * h; p++, i += 4) fl[p] = (d[i] + 2 * d[i + 1] + d[i + 2]) >> 2;
-    // coarse search at quarter resolution, then refine at full resolution
-    const q = quarter(fl, w, h);
-    const w4 = w >> 2, h4 = h >> 2, R4 = Math.ceil(maxShift / 4);
-    const c = bestShift(q, this.lum, w4, h4, 0, 0, R4, 2, 2);
-    const fine = bestShift(fl, this.full, w, h, c[0] * 4, c[1] * 4, 3, 3, 0.25);
-    this.dx = fine[0];
-    this.dy = fine[1];
+    const e = this.e;
+    if (e?.load(f)) {
+      e.ex.align(maxShift, this.tracked ? 1 : 0, this.dx, this.dy);
+      this.dx = e.result[0];
+      this.dy = e.result[1];
+      this.tracked = true;
+      return e.out;
+    }
+    let s = this.tracked ? this.descend(f, maxShift) : null;
+    if (!s || Math.abs(s[0] - this.dx) > 12 || Math.abs(s[1] - this.dy) > 12) s = this.fullSearch(f, maxShift);
+    this.dx = s[0];
+    this.dy = s[1];
+    this.tracked = true;
     this.shifted(this.dx, this.dy);
     return this.out;
   }
 
+  /** Coarse search at quarter resolution, then refined at full resolution. */
+  private fullSearch(f: Frame, maxShift: number): [number, number] {
+    const { w, h } = this;
+    const fl = new Uint8Array(w * h);
+    const d = f.data;
+    for (let p = 0, i = 0; p < w * h; p++, i += 4) fl[p] = (d[i] + 2 * d[i + 1] + d[i + 2]) >> 2;
+    const q = quarter(fl, w, h);
+    const w4 = w >> 2, h4 = h >> 2, R4 = Math.ceil(maxShift / 4);
+    const c = bestShift(q, this.lum, w4, h4, 0, 0, R4, 2, 2);
+    return bestShift(fl, this.full, w, h, c[0] * 4, c[1] * 4, 3, 3, 0.25);
+  }
+
+  /**
+   * Local search from the previous shift: move to the best of the 8 neighbors until none is better. Uses the
+   * same cost as the full-resolution step of fullSearch, over a fixed region, so costs are comparable.
+   */
+  private descend(f: Frame, maxShift: number): [number, number] | null {
+    const { w, h, full } = this;
+    const step = 3, m = maxShift + 1;
+    // frame luma at the sample points only
+    const cols: number[] = [], rows: number[] = [];
+    for (let x = m; x < w - m; x += step) cols.push(x);
+    for (let y = m; y < h - m; y += step) rows.push(y);
+    if (!cols.length || !rows.length) return null;
+    const nc = cols.length, a = new Uint8Array(nc * rows.length), d = f.data;
+    for (let j = 0, k = 0; j < rows.length; j++)
+      for (let i = 0; i < nc; i++, k++) {
+        const o = (rows[j] * w + cols[i]) * 4;
+        a[k] = (d[o] + 2 * d[o + 1] + d[o + 2]) >> 2;
+      }
+    const seen = new Map<number, number>();
+    const cost = (dx: number, dy: number) => {
+      const key = (dy + 512) * 1024 + dx + 512;
+      let c = seen.get(key);
+      if (c !== undefined) return c;
+      if (Math.abs(dx) > maxShift || Math.abs(dy) > maxShift) c = Infinity;
+      else {
+        let sum = 0;
+        for (let j = 0, k = 0; j < rows.length; j++) {
+          const rb = (rows[j] - dy) * w - dx;
+          for (let i = 0; i < nc; i++, k++) {
+            const e = a[k] - full[rb + cols[i]];
+            sum += e < 0 ? (e < -30 ? 30 : -e) : e > 30 ? 30 : e;
+          }
+        }
+        c = sum / a.length + 0.25 * Math.hypot(dx, dy) * 0.05;
+      }
+      seen.set(key, c);
+      return c;
+    };
+    let bx = this.dx, by = this.dy, best = cost(bx, by);
+    for (let it = 0; it < 20; it++) {
+      let nx = bx, ny = by;
+      for (let oy = -1; oy <= 1; oy++)
+        for (let ox = -1; ox <= 1; ox++) {
+          const c = cost(bx + ox, by + oy);
+          if (c < best) { best = c; nx = bx + ox; ny = by + oy; }
+        }
+      if (nx === bx && ny === by) return [bx, by];
+      bx = nx;
+      by = ny;
+    }
+    return null;
+  }
+
   /** The background shifted by (dx, dy), edges clamped. */
   shifted(dx: number, dy: number): Float32Array {
+    if (this.e) {
+      this.e.ex.shifted(dx, dy);
+      return this.e.out;
+    }
     const { w, h, dil, out } = this;
     for (let y = 0; y < h; y++) {
       const sy = Math.min(h - 1, Math.max(0, y - dy));
@@ -92,24 +186,35 @@ export class MovingBackground {
   }
 }
 
-/** Separable per-channel max filter over a (2r+1)² window. */
+/**
+ * Separable per-channel max filter over a (2r+1)² window: r passes of a 3-tap max in each direction. Written
+ * without function calls in the loops, which are slow when Chrome's JavaScript optimizer is off.
+ */
 function dilate3(src: Float32Array, w: number, h: number, r: number): Float32Array {
-  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
+  let a: Float32Array = src.slice(), b: Float32Array = new Float32Array(src.length);
+  const pass = (stride: number, len: number, lines: number, lineStride: number) => {
+    // 3-tap max along lines of `len` samples `stride` apart, for each channel
+    for (let l = 0; l < lines; l++)
       for (let c = 0; c < 3; c++) {
-        let m = 0;
-        for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.max(m, src[(y * w + k) * 3 + c]);
-        tmp[(y * w + x) * 3 + c] = m;
+        const o = l * lineStride + c;
+        let prev = a[o], cur = prev;
+        for (let k = 0; k < len; k++) {
+          const i = o + k * stride;
+          const next = k + 1 < len ? a[i + stride] : cur;
+          let m = cur > prev ? cur : prev;
+          if (next > m) m = next;
+          b[i] = m;
+          prev = cur;
+          cur = next;
+        }
       }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      for (let c = 0; c < 3; c++) {
-        let m = 0;
-        for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.max(m, tmp[(k * w + x) * 3 + c]);
-        out[(y * w + x) * 3 + c] = m;
-      }
-  return out;
+    const t = a;
+    a = b;
+    b = t;
+  };
+  for (let k = 0; k < r; k++) pass(3, w, h, w * 3); // horizontal
+  for (let k = 0; k < r; k++) pass(w * 3, h, w, 3); // vertical
+  return a;
 }
 
 function quarter(src: Uint8Array, w: number, h: number): Uint8Array {
@@ -156,6 +261,11 @@ function bestShift(a: Uint8Array, b: Uint8Array, w: number, h: number, cx: numbe
  * walls around them, and the camera re-exposing when they switch on.
  */
 export function ledSignal(f: Frame, bg: Float32Array | null, threshold: number): Uint8Array {
+  const e = visionEngine();
+  if (e?.covers(f, bg)) {
+    e.ex.led_signal(threshold, bg ? 1 : 0);
+    return e.val.slice();
+  }
   const { width: w, height: h, data } = f;
   const N = w * h;
   const val = new Uint8Array(N);
@@ -222,6 +332,16 @@ export function detectBlobs(
   minArea = 2,
   maxArea = 5000,
 ): Blob[] {
+  const e = visionEngine();
+  if (e?.covers(f, bg)) {
+    e.ex.led_signal(threshold, bg ? 1 : 0);
+    const n = e.ex.detect_blobs(threshold, minArea, maxArea);
+    if (n >= 0) {
+      const b = e.blobs, out: Blob[] = new Array(n);
+      for (let i = 0; i < n; i++) out[i] = { x: b[i * 4], y: b[i * 4 + 1], area: b[i * 4 + 2], peak: b[i * 4 + 3] };
+      return out;
+    }
+  }
   const { width: w, height: h } = f;
   const N = w * h;
   const val = ledSignal(f, bg, threshold);
@@ -421,6 +541,17 @@ export function trackPoints(
 
 /** Mean background-subtracted RGB inside a disc around each point. Returns n×3. */
 export function measureColors(f: Frame, bg: Float32Array | null, xs: number[], ys: number[], radius: number[]): Float32Array {
+  const e = visionEngine();
+  if (e && xs.length <= e.ptsCap && e.covers(f, bg)) {
+    const p = e.pts;
+    for (let i = 0; i < xs.length; i++) {
+      p[i * 3] = xs[i];
+      p[i * 3 + 1] = ys[i];
+      p[i * 3 + 2] = radius[i];
+    }
+    e.ex.measure(xs.length, bg ? 1 : 0);
+    return e.colors.slice(0, xs.length * 3);
+  }
   const { width: w, height: h, data } = f;
   const out = new Float32Array(xs.length * 3);
   const ring: number[] = [];

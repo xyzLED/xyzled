@@ -4,6 +4,8 @@ import { drawCoverage } from './coverage';
 import { sendCaptureDiag, sendSessionFile, diagSessionId, configureDiag } from './platform/diag';
 import { captureView, prepareController, defaultCaptureSettings, CaptureDebug } from './core/capture';
 import { detectBlobs, Frame } from './core/vision';
+import { loadVisionWasm, unloadVisionWasm, visionEngine } from './core/visionWasm';
+import visionWasmUrl from './core/gen/vision.wasm?url';
 import type { LedLink, FrameSource, MotionSource, CapturedView, SolveOptions, SolveResult, StringType } from './core/types';
 import { BleLink } from './platform/ble';
 import { CameraSource, DeviceMotionSource } from './platform/camera';
@@ -108,6 +110,19 @@ for (const [el, key] of [[thr, 'threshold'], [settle, 'settle'], [fpsSym, 'fpsSy
     store.set(key, Number(el.value));
     syncLabels();
   });
+
+// image processing in WebAssembly (on by default; the JavaScript version gives the same results, slower)
+const wasmOn = $<HTMLInputElement>('wasm-on');
+wasmOn.checked = store.get('useWasm', true);
+const applyEngine = async () => {
+  if (!wasmOn.checked) unloadVisionWasm();
+  else if (!(await loadVisionWasm(visionWasmUrl))) wasmOn.checked = false;
+};
+void applyEngine();
+wasmOn.addEventListener('change', () => {
+  store.set('useWasm', wasmOn.checked);
+  void applyEngine();
+});
 
 // diagnostics: off by default, optional custom server address (both remembered on this device)
 const diagOn = $<HTMLInputElement>('diag-on');
@@ -407,6 +422,7 @@ async function captureOne(): Promise<boolean> {
       sendCaptureDiag(viewNo, diag, {
         session: diagSessionId,
         userAgent: navigator.userAgent,
+        engine: visionEngine() ? 'wasm' : 'js',
         camera: { settings: cam.settings?.(), capabilities: cam.capabilities?.(), timestampKind: cam.timestampKind },
         controller: { ledCount: state.link.ledCount, strings: state.link.strings, segments: state.link.segments ?? null },
         obs: view.obs,

@@ -3,6 +3,7 @@ import { CodeBook, decodeBlob, packFrame } from './coding';
 import { detectBlobs, detectLeds, MovingBackground, measureColors, nearestNeighborDist, trackPoints, classify, Frame } from './vision';
 import type { LedLink, FrameSource, MotionSource, CapturedView, Observation } from './types';
 import { median } from './linalg';
+import { visionEngine } from './visionWasm';
 
 export interface CaptureSettings {
   threshold: number; // detection threshold (0-255, background subtracted)
@@ -84,6 +85,8 @@ let measuredLatencyMs = 0;
 
 /** Sum of above-threshold brightness over a subsampled frame (vs background, if given). */
 export function litEnergy(f: Frame, bg: Float32Array | null, thr: number): number {
+  const eng = visionEngine();
+  if (eng?.covers(f, bg)) return eng.ex.lit_energy(thr, bg ? 1 : 0);
   const { width: w, height: h, data } = f;
   let e = 0;
   for (let y = 0; y < h; y += 2)
@@ -156,12 +159,15 @@ export async function captureView(
     const ack = performance.now();
     const fr: Frame[] = [], e: number[] = [];
     let after = ack;
+    // the background as captured, not aligned to each frame: alignment can take long enough on a slow phone
+    // to skip frames, which would make the measured camera latency (and so every later wait) too long
+    const bg = bgRef ? bgRef.shifted(0, 0) : null;
     for (;;) {
       perFrameHook?.();
       const f = await cam.grab(after);
       after = f.t + 1;
       fr.push(f);
-      e.push(litEnergy(f, bgRef ? bgRef.align(f) : null, thr));
+      e.push(litEnergy(f, bg, thr));
       const k = e.length, tol = 0.04 * Math.max(e[k - 1], 1e3);
       if (k >= 3 && f.t - ack >= s.settleMs && Math.abs(e[k - 1] - e[k - 2]) < tol && Math.abs(e[k - 2] - e[k - 3]) < tol) break;
       if (f.t - ack > 2500) break;

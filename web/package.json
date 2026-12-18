@@ -8,7 +8,7 @@
     "dev": "node scripts/build-effects.mjs && vite --host",
     "build": "node scripts/build-effects.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "node scripts/build-effects.mjs && vitest run",
     "typecheck": "node scripts/build-effects.mjs && tsc --noEmit",
     "build:single": "tsc --noEmit && vite build --mode single"
   },
