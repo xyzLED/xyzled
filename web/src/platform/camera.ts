@@ -1,5 +1,5 @@
 // Rear camera via getUserMedia, frames via requestVideoFrameCallback.
-import type { FrameSource, MotionSource } from '../core/types';
+import type { FrameSource, GrabLog, MotionSource } from '../core/types';
 import type { Frame } from '../core/vision';
 import type { Vec3 } from '../core/linalg';
 
@@ -58,15 +58,26 @@ export class CameraSource implements FrameSource {
     return Math.round(this.video.videoHeight * this.scale);
   }
 
+  private grabLog: GrabLog[] = [];
+  takeGrabLog() {
+    const l = this.grabLog;
+    this.grabLog = [];
+    return l;
+  }
+
   grab(notBefore: number): Promise<Frame> {
+    const askedMs = performance.now();
+    let skipped = 0;
     return new Promise((resolve) => {
       const tick = (now: number, meta: VFCMeta) => {
         const t = meta.captureTime ?? meta.presentationTime ?? now;
         this.timestampKind = meta.captureTime != null ? 'captureTime' : meta.presentationTime != null ? 'presentationTime' : 'callback';
         if (t < notBefore) {
+          skipped++;
           this.video.requestVideoFrameCallback(tick);
           return;
         }
+        const r0 = performance.now();
         const w = this.width, h = this.height;
         if (this.canvas.width !== w || this.canvas.height !== h) {
           this.canvas.width = w;
@@ -74,6 +85,12 @@ export class CameraSource implements FrameSource {
         }
         this.ctx.drawImage(this.video, 0, 0, w, h);
         const img = this.ctx.getImageData(0, 0, w, h);
+        const doneMs = performance.now();
+        if (this.grabLog.length < 500)
+          this.grabLog.push({
+            askedMs, doneMs, skipped, readMs: doneMs - r0, ageMs: now - t, width: w, height: h,
+            videoWidth: this.video.videoWidth, videoHeight: this.video.videoHeight,
+          });
         resolve({ data: img.data, width: w, height: h, t });
       };
       this.video.requestVideoFrameCallback(tick);

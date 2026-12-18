@@ -35,6 +35,22 @@ export interface LedLink {
   disconnect(): void;
 }
 
+export interface GrabLog {
+  /** performance.now() when the grab was requested and when it resolved */
+  askedMs: number;
+  doneMs: number;
+  /** frame callbacks skipped because the frame was older than requested */
+  skipped: number;
+  /** time spent drawing the video frame and reading its pixels */
+  readMs: number;
+  /** callback time minus the frame's timestamp (large values mean a different clock) */
+  ageMs: number;
+  width: number;
+  height: number;
+  videoWidth: number;
+  videoHeight: number;
+}
+
 export interface FrameSource {
   readonly width: number;
   readonly height: number;
@@ -42,6 +58,8 @@ export interface FrameSource {
   grab(notBefore: number): Promise<Frame>;
   /** Current time in the frames' time base (defaults to performance.now()). */
   now?(): number;
+  /** Per-grab timing since the last call, for diagnostics. */
+  takeGrabLog?(): GrabLog[];
   /**
    * Multiply the exposure by `factor` (manual exposure, never brighter than auto exposure chose).
    * Resolves true if the exposure changed. Optional: cameras without manual exposure omit it.

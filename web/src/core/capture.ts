@@ -3,6 +3,7 @@ import { CodeBook, decodeBlob, packFrame } from './coding';
 import { detectBlobs, detectLeds, MovingBackground, measureColors, nearestNeighborDist, trackPoints, classify, Frame } from './vision';
 import type { LedLink, FrameSource, MotionSource, CapturedView, Observation } from './types';
 import { median } from './linalg';
+import { visionEngine } from './visionWasm';
 
 export interface CaptureSettings {
   threshold: number; // detection threshold (0-255, background subtracted)
@@ -84,6 +85,8 @@ let measuredLatencyMs = 0;
 
 /** Sum of above-threshold brightness over a subsampled frame (vs background, if given). */
 export function litEnergy(f: Frame, bg: Float32Array | null, thr: number): number {
+  const eng = visionEngine();
+  if (eng?.covers(f, bg)) return eng.ex.lit_energy(thr, bg ? 1 : 0);
   const { width: w, height: h, data } = f;
   let e = 0;
   for (let y = 0; y < h; y += 2)
@@ -123,7 +126,16 @@ export async function captureView(
 ): Promise<{ view: CapturedView; debug: CaptureDebug; diag: CaptureDiag }> {
   const t0 = performance.now();
   const diagFrames: CaptureDiag['frames'] = [];
-  const timing: { step: string; ackMs: number; frameMs: number[] }[] = [];
+  // per step: when the LED command was sent and acknowledged, frame times, and time spent processing
+  const timing: { step: string; sentMs: number; ackMs: number; frameMs: number[]; procMs?: number }[] = [];
+  cam.takeGrabLog?.();
+  let sentAt = t0;
+  /** Send an LED command, noting when it was sent (the ack time is when the grab starts). */
+  const send = async (p: () => Promise<void>) => {
+    sentAt = performance.now();
+    await p();
+  };
+  let procMs = 0;
   const steps = 3 + 4 + cb.n;
   let step = 0;
   const prog = (m: string) => onProgress?.(m, step++ / steps);
@@ -139,7 +151,7 @@ export async function captureView(
       out.push(f);
       after = f.t + 1;
     }
-    timing.push({ step, ackMs: ack - t0, frameMs: out.map((f) => f.t - t0) });
+    timing.push({ step, sentMs: sentAt - t0, ackMs: ack - t0, frameMs: out.map((f) => f.t - t0) });
     return out;
   };
   /** Grab frames after an LED change until the image stops changing (max 2.5 s). */
@@ -147,23 +159,26 @@ export async function captureView(
     const ack = performance.now();
     const fr: Frame[] = [], e: number[] = [];
     let after = ack;
+    // the background as captured, not aligned to each frame: alignment can take long enough on a slow phone
+    // to skip frames, which would make the measured camera latency (and so every later wait) too long
+    const bg = bgRef ? bgRef.shifted(0, 0) : null;
     for (;;) {
       perFrameHook?.();
       const f = await cam.grab(after);
       after = f.t + 1;
       fr.push(f);
-      e.push(litEnergy(f, bgRef ? bgRef.align(f) : null, thr));
+      e.push(litEnergy(f, bg, thr));
       const k = e.length, tol = 0.04 * Math.max(e[k - 1], 1e3);
       if (k >= 3 && f.t - ack >= s.settleMs && Math.abs(e[k - 1] - e[k - 2]) < tol && Math.abs(e[k - 2] - e[k - 3]) < tol) break;
       if (f.t - ack > 2500) break;
     }
-    timing.push({ step, ackMs: ack - t0, frameMs: fr.map((f) => f.t - t0) });
+    timing.push({ step, sentMs: sentAt - t0, ackMs: ack - t0, frameMs: fr.map((f) => f.t - t0) });
     return { fr, e, ack };
   };
 
   // 1. background: wait until the previous (white) state has left the picture
   prog('Background');
-  await link.fill(0, 0, 0);
+  await send(() => link.fill(0, 0, 0));
   let dark = await grabUntilStable('background', null, 0);
   let exposure: { luma: number[]; changed: boolean } | null = null;
   if (s.dimBrightScenes && cam.scaleExposure) {
@@ -183,7 +198,7 @@ export async function captureView(
 
   // 2. reference (all white); also measures the camera latency
   prog('Locating LEDs');
-  await link.fill(...s.white);
+  await send(() => link.fill(...s.white));
   const lit = await grabUntilStable('reference', bgm, s.threshold);
   const ref = lit.fr[lit.fr.length - 1];
   const eFinal = lit.e[lit.e.length - 1];
@@ -231,14 +246,16 @@ export async function captureView(
   ].map((c) => c.map((v) => Math.min(255, v)) as [number, number, number]);
   for (let k = 0; k < 3; k++) {
     prog(`Calibrating ${'RGB'[k]}`);
-    await link.fill(...cal[k]);
+    await send(() => link.fill(...cal[k]));
     const fr = await grabAfter(s.framesPerSymbol, `cal-${'RGB'[k]}`);
     diagFrames.push({ name: `cal-${'RGB'[k]}`, frame: fr[fr.length - 1] });
+    const p0 = performance.now();
     for (const f of fr) {
       const bg = track(f);
       const m = measureColors(f, bg, xs, ys, measR);
       for (let i = 0; i < B; i++) for (let c = 0; c < 3; c++) protos[i * 9 + k * 3 + c] += m[i * 3 + c] / fr.length;
     }
+    procMs += timing[timing.length - 1].procMs = performance.now() - p0;
     onFrame?.(fr[fr.length - 1], { xs, ys, ids: xs.map(() => null), corrected: [] });
   }
 
@@ -247,10 +264,11 @@ export async function captureView(
   const meas = new Float32Array(B * cb.n * 3); // mean measured RGB per blob and frame
   for (let t = 0; t < cb.n; t++) {
     prog(`Code frame ${t + 1}/${cb.n}`);
-    await link.showFrame(t);
+    await send(() => link.showFrame(t));
     const fr = await grabAfter(s.framesPerSymbol, `code-${t}`);
     diagFrames.push({ name: `code-${String(t).padStart(2, '0')}`, frame: fr[fr.length - 1] });
     const tmp = new Float64Array(3);
+    const p0 = performance.now();
     for (const f of fr) {
       const bg = track(f);
       const m = measureColors(f, bg, xs, ys, measR);
@@ -260,6 +278,7 @@ export async function captureView(
         for (let c = 0; c < 3; c++) logp[(i * cb.n + t) * 3 + c] += tmp[c];
       }
     }
+    procMs += timing[timing.length - 1].procMs = performance.now() - p0;
     onFrame?.(fr[fr.length - 1], { xs, ys, ids: xs.map(() => null), corrected: [] });
   }
   await link.fill(...s.white);
@@ -339,6 +358,7 @@ export async function captureView(
       darkEnergy: dark.e,
       litEnergy: lit.e,
       timing,
+      breakdown: breakdown(timing, cam.takeGrabLog?.() ?? [], procMs, t0, performance.now()),
       stats: view.stats,
       trackRates,
       exposure,
@@ -359,4 +379,33 @@ export async function captureView(
     },
   };
   return { view, debug: { xs: x0, ys: y0, ids, corrected }, diag };
+}
+
+/** Where a capture's time went, for diagnostics. */
+function breakdown(
+  timing: { sentMs: number; ackMs: number }[],
+  grabs: import('./types').GrabLog[],
+  procMs: number,
+  t0: number,
+  t1: number,
+) {
+  const r = (v: number) => Math.round(v);
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  const sorted = (a: number[]) => [...a].sort((x, y) => x - y);
+  const pct = (a: number[], q: number) => (a.length ? sorted(a)[Math.min(a.length - 1, Math.floor(q * a.length))] : 0);
+  const reads = grabs.map((g) => g.readMs), waits = grabs.map((g) => g.doneMs - g.askedMs - g.readMs);
+  const g0 = grabs[0];
+  return {
+    totalMs: r(t1 - t0),
+    ledCommandsMs: r(sum(timing.map((t) => t.ackMs - t.sentMs))),
+    frameWaitMs: r(sum(waits)),
+    pixelReadMs: r(sum(reads)),
+    processingMs: r(procMs),
+    grabs: grabs.length,
+    readMsMedian: r(pct(reads, 0.5)),
+    readMsMax: r(pct(reads, 1)),
+    skippedFrames: sum(grabs.map((g) => g.skipped)),
+    frameAgeMsMedian: r(pct(grabs.map((g) => g.ageMs), 0.5)),
+    frameSize: g0 ? `${g0.width}x${g0.height} (video ${g0.videoWidth}x${g0.videoHeight})` : null,
+  };
 }
