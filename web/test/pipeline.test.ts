@@ -91,6 +91,62 @@ describe('sfm on synthetic observations', () => {
   }, 60000);
 });
 
+/** Rotation that best maps A onto B (Umeyama, as in alignedErrors). */
+function alignRotation(A: Vec3[], B: Vec3[]): number[] {
+  const n = A.length, ca = [0, 0, 0], cb = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { ca[k] += A[i][k] / n; cb[k] += B[i][k] / n; }
+  const Sig = new Array(9).fill(0);
+  for (let i = 0; i < n; i++) {
+    const a = sub3(A[i], ca), b = sub3(B[i], cb);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) Sig[r * 3 + c] += b[r] * a[c];
+  }
+  const { U, V } = svd3(Sig);
+  return mat3Mul(mat3Mul(U, [1, 0, 0, 0, 1, 0, 0, 0, det3(U) * det3(V) < 0 ? -1 : 1]), mat3T(V));
+}
+
+describe('up direction without gravity data', () => {
+  // the phone held upright, sideways either way, or (rarely) upside down: a roll about the camera's axis
+  const roll = (deg: number) => {
+    const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+    return [c, -s, 0, s, c, 0, 0, 0, 1];
+  };
+  // per view, in order around the object: sideways stretches add up rather than cancel, as in a real scan
+  for (const [name, rolls] of [
+    ['all upright', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+    ['upright, then sideways for half the way around', [90, 90, 90, 90, 90, 90, 0, 0, 0, 0, 0, 0]],
+    ['mostly sideways, both ways', [90, 90, 90, 90, -90, -90, -90, 90, 90, 0, 0, 0]],
+  ] as const)
+    it(`levels the map: ${name}`, () => {
+      const { pos, normals } = makeScene('tree', 400);
+      const world = new SimWorld(pos, normals);
+      const r = rng(9);
+      const views: CapturedView[] = [];
+      for (let k = 0; k < 12; k++) {
+        const p0 = world.viewPose(k), Rz = roll(rolls[k]);
+        const pose = { R: mat3Mul(Rz, p0.R), t: mat3Vec(Rz, p0.t) };
+        const center = mat3Vec(mat3T(pose.R), pose.t).map((v) => -v);
+        const obs = [];
+        for (let i = 0; i < pos.length; i++) {
+          const view = sub3(center, pos[i]);
+          if (view[0] * normals[i][0] + view[1] * normals[i][1] + view[2] * normals[i][2] < -0.25 * norm3(view)) continue;
+          const [u, v] = project(world.K, pose, pos[i]);
+          if (u < 0 || v < 0 || u >= 1280 || v >= 720) continue;
+          obs.push({ id: i, u: u + (r() - 0.5) * 0.8, v: v + (r() - 0.5) * 0.8, conf: 1 });
+        }
+        views.push({ id: `v${k}`, t: k, width: 1280, height: 720, upCam: null, obs, stats: { blobs: 0, decoded: obs.length, corrected: 0, trackRate: 1, durationMs: 0 } });
+      }
+      const res = solve(views, { ledCount: pos.length, chainBreaks: [], stringType: 'fairy', pitchM: null, fInit: null });
+      expect(res.ok).toBe(true);
+      const loc = res.leds.filter((l) => l.status === 'located');
+      // the map's up (+z), turned into the simulation's frame, where up is +z too
+      const R = alignRotation(loc.map((l) => [l.x, l.y, l.z]), loc.map((l) => pos[l.i]));
+      const upInTruth = mat3Vec(R, [0, 0, 1]);
+      const tiltDeg = (Math.acos(Math.min(1, upInTruth[2])) * 180) / Math.PI;
+      console.log(`${name}: map tilted ${tiltDeg.toFixed(1)}°`);
+      expect(tiltDeg).toBeLessThan(10);
+    }, 60000);
+});
+
 describe('wire-length constraint', () => {
   it('never outputs an LED far from its chain neighbors, even with a wrong 2-view match', () => {
     const sizes = [200, 200, 200];

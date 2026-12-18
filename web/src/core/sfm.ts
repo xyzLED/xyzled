@@ -30,6 +30,43 @@ export function solve(views: CapturedView[], opt: SolveOptions, onLog?: (s: stri
   return best!;
 }
 
+/**
+ * The world's up direction (in the solver's frame) from the cameras. A view with gravity data (upCam, in the
+ * picture's directions) gives it directly. Without, the picture's up is assumed to be one of four directions:
+ * the phone held upright, sideways either way, or upside down. The up chosen is the one that agrees best with a
+ * choice from every view (each view's candidate closest to it), tried from every candidate as a start. Without
+ * any gravity data, "up" and "down" fit equally well, so the one where more photos were upright than upside down
+ * wins.
+ */
+export function estimateUp(views: { R: number[]; upCam: Vec3 | null }[]): { up: Vec3; sideways: number; missing: number } {
+  const inPicture: Vec3[] = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0]]; // upright, sideways, sideways, upside down
+  const cands = views.map((v) => (v.upCam ? [v.upCam] : inPicture).map((c) => normalize3(mat3Vec(mat3T(v.R), c))));
+  const missing = views.filter((v) => !v.upCam).length;
+  const pick = (u: Vec3) => cands.map((cs) => cs.reduce((b, c, i) => (dot3(c, u) > dot3(cs[b], u) ? i : b), 0));
+  let best = { up: [0, 0, 1] as Vec3, score: -Infinity, picks: [] as number[] };
+  for (const seed of cands.flat()) {
+    let u = seed, picks = pick(u);
+    for (let it = 0; it < 20; it++) {
+      u = normalize3(picks.reduce((a, k, vi) => add3(a, cands[vi][k]), [0, 0, 0] as Vec3));
+      const next = pick(u);
+      if (next.every((k, vi) => k === picks[vi])) break;
+      picks = next;
+    }
+    const score = picks.reduce((a, k, vi) => a + dot3(cands[vi][k], u), 0);
+    if (score > best.score + 1e-9) best = { up: u, score, picks };
+  }
+  let { up, picks } = best;
+  if (missing === views.length) {
+    const upright = picks.filter((k) => k === 0).length, upsideDown = picks.filter((k) => k === 3).length;
+    if (upsideDown > upright) {
+      up = scale3(up, -1);
+      picks = pick(up);
+    }
+  }
+  const sideways = picks.filter((k, vi) => !views[vi].upCam && (k === 1 || k === 2)).length;
+  return { up, sideways, missing };
+}
+
 function solveOnce(views: CapturedView[], opt: SolveOptions, onLog?: (s: string) => void): SolveResult {
   const log: string[] = [];
   const say = (s: string) => {
@@ -358,19 +395,12 @@ function solveOnce(views: CapturedView[], opt: SolveOptions, onLog?: (s: string)
   // ------------------------------------------------ world frame
   const pts = [...points.values()];
   const centroid = scale3(pts.reduce((a, p) => add3(a, p), [0, 0, 0] as Vec3), 1 / pts.length);
-  let up: Vec3 = [0, 0, 0];
-  let nUp = 0;
-  for (const vi of reg) {
-    const u = vs[vi].upCam;
-    if (!u) continue;
-    up = add3(up, mat3Vec(mat3T(poses[vi]!.R), u));
-    nUp++;
-  }
-  if (nUp === 0) {
-    for (const vi of reg) up = add3(up, mat3Vec(mat3T(poses[vi]!.R), [0, -1, 0]));
-    say('No gravity data: assuming the phone was held upright.');
-  }
-  up = normalize3(up);
+  const { up, sideways, missing } = estimateUp(reg.map((vi) => ({ R: poses[vi]!.R, upCam: vs[vi].upCam })));
+  if (missing)
+    say(
+      `No gravity data for ${missing === reg.length ? 'any view' : `${missing} of ${reg.length} views`}: ` +
+        `assuming the phone was held upright or sideways (${sideways} sideways).`,
+    );
   const c0 = cameraCenter(poses[firstCam]!);
   let h = sub3(c0, centroid);
   h = sub3(h, scale3(up, dot3(h, up)));
