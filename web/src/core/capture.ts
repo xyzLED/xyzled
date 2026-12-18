@@ -320,6 +320,8 @@ export async function captureView(
   }
   obs.sort((a, b) => a.id - b.id);
   const trackRate = trackRates.length ? Math.min(...trackRates) : 1;
+  // camera motion, from the background alignment of each frame (relative to the reference frame)
+  const motionPx = Math.round(Math.max(0, ...shifts.map(([dx, dy]) => Math.hypot(dx, dy))));
   const view: CapturedView = {
     id: `v${Date.now().toString(36)}`,
     t: Date.now(),
@@ -332,6 +334,7 @@ export async function captureView(
       decoded: obs.length,
       corrected: obs.filter((o) => o.conf < 1).length,
       trackRate,
+      motionPx,
       durationMs: performance.now() - t0,
     },
   };
