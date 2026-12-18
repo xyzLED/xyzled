@@ -18,7 +18,8 @@ camera was for each view and where each LED is in 3D. Everything runs on the pho
 
 ## Taking views
 
-- Keep the whole object in the picture and hold the phone still while the LEDs blink. Each view takes 3–5 seconds.
+- Keep the whole object in the picture and hold the phone still while the LEDs blink. Each view takes 3–5 seconds. A
+  slow drift is fine, since the mapper follows the LEDs; it warns when the phone moved too much to follow them.
 - **Walk around the object**, 20–40° between views. Turning on the spot doesn't help: the mapper needs views from
   different positions. Take some views from higher and lower too.
 - Aim for **10–20 views**. Each LED needs to be seen in at least 3 views, from clearly different directions.

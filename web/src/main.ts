@@ -423,8 +423,10 @@ async function captureOne(): Promise<boolean> {
     if (lastFrame) drawOverlay(lastFrame, debug);
     const s = view.stats;
     const warn: string[] = [];
-    if (s.decoded < 0.5 * s.blobs) warn.push('Many LEDs were not identified: lower the brightness or the exposure.');
-    if (s.trackRate < 0.7) warn.push('The phone moved a lot: hold steadier.');
+    // the LEDs are followed through the capture, so a slow drift is fine; more loses them (and then few are
+    // identified, which isn't a brightness problem)
+    if (s.tooMuchMotion) warn.push('The phone moved too much during the capture: hold steadier and capture this view again.');
+    else if (s.decoded < 0.5 * s.blobs) warn.push('Many LEDs were not identified: lower the brightness or the exposure.');
     setProgress(`View ${state.views.length}: identified ${s.decoded} of ${s.blobs} LEDs in ${(s.durationMs / 1000).toFixed(1)} s. ` + (warn.join(' ') || 'Move to the next position.'), 1);
     renderCoverage();
     return true;
@@ -534,7 +536,7 @@ function renderCoverage() {
   $('views-list').innerHTML = state.views
     .map(
       (v, i) =>
-        `<div class="list-row"><span>View ${i + 1} <span class="muted">· ${v.stats.decoded} of ${v.stats.blobs} identified · ${Math.round(v.stats.trackRate * 100)}% steady</span></span><button data-del="${i}">Delete</button></div>`,
+        `<div class="list-row"><span>View ${i + 1} <span class="muted">· ${v.stats.decoded} of ${v.stats.blobs} identified${v.stats.motionPx != null ? ` · moved ${v.stats.motionPx} px` : ''}</span></span><button data-del="${i}">Delete</button></div>`,
     )
     .join('') || '<p class="muted">No views yet.</p>';
   document.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) =>
